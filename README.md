@@ -98,4 +98,25 @@ go vet ./...
 
 2026-11-30 的 M1 首批回归使用 Go 1.27.4 构建，两端均执行了 15 个测试场景。Windows 使用当前主机及获准的本机回环连接；Linux 使用仅有回环接口的 Alpine AMD64 来宾。两端都另行运行了编译后的 `doctor` 和子网 `validate` 命令。测试覆盖现有两个黄金工程、字段位置诊断、断言失败和执行前拒绝隐式 apply。全新 Windows 发行包和客户 Agent 的安装流程留待后续验收。
 
+## 构建发布候选
+
+开发机在项目根目录执行：
+
+```powershell
+./build/release.ps1 -Version 0.1.0-m4c -OutputDirectory ./dist/releases
+```
+
+脚本交叉编译两个平台的 `hcs-tf`，再调用 `hcs-release` 分别生成 ZIP 和 SHA256 sidecar。也可以先构建 CLI，再逐平台组装：
+
+```powershell
+go build -o ./dist/windows_amd64/hcs-tf.exe ./cmd/hcs-tf
+go build -o ./dist/linux_amd64/hcs-tf ./cmd/hcs-tf
+go run ./cmd/hcs-release --workspace . --out ./dist/releases --platform windows_amd64 --version 0.1.0-m4c --json
+go run ./cmd/hcs-release --workspace . --out ./dist/releases --platform linux_amd64 --version 0.1.0-m4c --json
+```
+
+每个包只在 `bin/<platform>/` 中放当前平台的 CLI，在 `bundle/bin/<platform>/` 和 Provider 镜像中放当前平台的固定运行时，并包含 `SKILL.md`、spec 参考、示例、198/80 项目录、HCS Provider 2.4.29 源码归档、上游许可证、来源清单、兼容性及许可证报告。`release.json` 记录包内逐文件 SHA256。归档使用固定时间戳和排序后的条目，同一输入可重复生成相同字节。
+
+2026-11-30 的 M4 候选 `0.1.0-m4c` 由该脚本生成。Windows ZIP 解压后在独立目录通过 `doctor`、安全组＋ECS 示例生成和 mock plan。Linux ZIP 的交叉编译、可执行权限、内容、清单和 sidecar 已检查，但尚未在 Linux 来宾执行。发布前仍需完成全新 Windows/Linux 主机验收、上游签名验签和完整第三方依赖许可证清单。实测摘要见 [发布候选报告](reports/release-candidate.md)。
+
 [开发计划](docs/superpowers/plans/2026-11-30-hcs-terraform-v1.md) · [M0 兼容性实测](m0-poc/reports/compatibility-report.md)

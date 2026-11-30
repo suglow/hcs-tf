@@ -1,0 +1,365 @@
+// Package release assembles a platform-specific, self-contained Skill package.
+package release
+
+import (
+	"archive/zip"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"path/filepath"
+	"regexp"
+	"slices"
+	"strings"
+	"time"
+)
+
+const manifestSchemaVersion = 1
+
+var safeVersionPattern = regexp.MustCompile(`^[0-9A-Za-z][0-9A-Za-z._-]*$`)
+
+type Options struct {
+	Workspace string
+	OutputDir string
+	Platform  string
+	Version   string
+}
+
+type Result struct {
+	Archive  string
+	Manifest Manifest
+}
+
+type Manifest struct {
+	SchemaVersion    int               `json:"schema_version"`
+	Version          string            `json:"version"`
+	Platform         string            `json:"platform"`
+	CLI              string            `json:"cli"`
+	TerraformVersion string            `json:"terraform_version"`
+	Provider         string            `json:"provider"`
+	ProviderVersion  string            `json:"provider_version"`
+	Files            map[string]string `json:"files"`
+	Notices          []string          `json:"notices"`
+}
+
+type sourceManifest struct {
+	TerraformVersion string `json:"terraform_version"`
+	ProviderVersion  string `json:"hcs_provider_version"`
+}
+
+type archiveFile struct {
+	source string
+	target string
+	mode   os.FileMode
+	data   []byte
+}
+
+func Build(options Options) (Result, error) {
+	var result Result
+	if options.Platform != "linux_amd64" && options.Platform != "windows_amd64" {
+		return result, fmt.Errorf("unsupported platform %q", options.Platform)
+	}
+	if !safeVersionPattern.MatchString(options.Version) {
+		return result, fmt.Errorf("invalid version %q", options.Version)
+	}
+	workspace, err := filepath.Abs(options.Workspace)
+	if err != nil {
+		return result, err
+	}
+	outputDir, err := filepath.Abs(options.OutputDir)
+	if err != nil {
+		return result, err
+	}
+	if err := os.MkdirAll(outputDir, 0700); err != nil {
+		return result, err
+	}
+	archivePath := filepath.Join(outputDir, fmt.Sprintf("hcs-terraform_%s_%s.zip", options.Version, options.Platform))
+	if _, err := os.Lstat(archivePath); err == nil {
+		return result, fmt.Errorf("release archive already exists: %s", archivePath)
+	} else if !os.IsNotExist(err) {
+		return result, err
+	}
+
+	versions, err := readVersions(filepath.Join(workspace, "m0-poc", "manifests", "sources.json"))
+	if err != nil {
+		return result, err
+	}
+	files, err := collectFiles(workspace, options.Platform, versions)
+	if err != nil {
+		return result, err
+	}
+	manifest := Manifest{
+		SchemaVersion:    manifestSchemaVersion,
+		Version:          options.Version,
+		Platform:         options.Platform,
+		CLI:              "bin/" + options.Platform + "/" + platformExecutable(options.Platform, "hcs-tf"),
+		TerraformVersion: versions.TerraformVersion,
+		Provider:         "registry.terraform.io/huaweicloud/hcs",
+		ProviderVersion:  versions.ProviderVersion,
+		Files:            map[string]string{},
+		Notices: []string{
+			"bundle/licenses/terraform-" + options.Platform + "-LICENSE.txt",
+			"bundle/licenses/hcs-LICENSE",
+			"bundle/licenses/hcs-sdk-APACHE-LICENSE.txt",
+			"bundle/provider-source/terraform-provider-hcs-" + versions.ProviderVersion + ".tar.gz",
+		},
+	}
+	for _, file := range files {
+		hash, err := digestFileOrData(file)
+		if err != nil {
+			return result, fmt.Errorf("%s: %w", file.target, err)
+		}
+		manifest.Files[file.target] = hash
+	}
+	manifestData, err := json.MarshalIndent(manifest, "", "  ")
+	if err != nil {
+		return result, err
+	}
+	files = append(files, archiveFile{target: "release.json", mode: 0644, data: append(manifestData, '\n')})
+	slices.SortFunc(files, func(a, b archiveFile) int { return strings.Compare(a.target, b.target) })
+	if err := writeArchive(archivePath, files); err != nil {
+		return result, err
+	}
+	archiveHash, err := fileHash(archivePath)
+	if err != nil {
+		return result, err
+	}
+	sidecar := archivePath + ".sha256"
+	if err := os.WriteFile(sidecar, []byte(fmt.Sprintf("%s  %s\n", archiveHash, filepath.Base(archivePath))), 0600); err != nil {
+		return result, err
+	}
+	result = Result{Archive: archivePath, Manifest: manifest}
+	return result, nil
+}
+
+func readVersions(path string) (sourceManifest, error) {
+	var versions sourceManifest
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return versions, err
+	}
+	if err := json.Unmarshal(data, &versions); err != nil {
+		return versions, fmt.Errorf("invalid sources manifest: %w", err)
+	}
+	if versions.TerraformVersion != "1.17.1" || versions.ProviderVersion != "2.4.29" {
+		return versions, fmt.Errorf("unsupported release versions: Terraform %q, HCS Provider %q", versions.TerraformVersion, versions.ProviderVersion)
+	}
+	return versions, nil
+}
+
+func collectFiles(workspace, platform string, versions sourceManifest) ([]archiveFile, error) {
+	root := filepath.Join(workspace, "m0-poc")
+	providerZip := fmt.Sprintf("terraform-provider-hcs_%s_%s.zip", versions.ProviderVersion, platform)
+	sourceArchive := fmt.Sprintf("terraform-provider-hcs-%s.tar.gz", versions.ProviderVersion)
+	files := []archiveFile{
+		{source: filepath.Join(workspace, "skill", "SKILL.md"), target: "SKILL.md", mode: 0644},
+		{source: filepath.Join(workspace, "dist", platform, platformExecutable(platform, "hcs-tf")), target: "bin/" + platform + "/" + platformExecutable(platform, "hcs-tf"), mode: 0755},
+		{source: filepath.Join(root, "bundle", "bin", platform, platformExecutable(platform, "terraform")), target: "bundle/bin/" + platform + "/" + platformExecutable(platform, "terraform"), mode: 0755},
+		{source: filepath.Join(root, "bundle", "provider-mirror", "registry.terraform.io", "huaweicloud", "hcs", providerZip), target: "bundle/provider-mirror/registry.terraform.io/huaweicloud/hcs/" + providerZip, mode: 0644},
+		{source: filepath.Join(root, "bundle", "provider-source", sourceArchive), target: "bundle/provider-source/" + sourceArchive, mode: 0644},
+		{source: filepath.Join(root, "bundle", "catalog", "providers-schema.json"), target: "bundle/catalog/providers-schema.json", mode: 0644},
+		{source: filepath.Join(root, "bundle", "licenses", "terraform-"+platform+"-LICENSE.txt"), target: "bundle/licenses/terraform-" + platform + "-LICENSE.txt", mode: 0644},
+		{source: filepath.Join(root, "bundle", "licenses", "hcs-LICENSE"), target: "bundle/licenses/hcs-LICENSE", mode: 0644},
+		{source: filepath.Join(root, "bundle", "licenses", "hcs-sdk-APACHE-LICENSE.txt"), target: "bundle/licenses/hcs-sdk-APACHE-LICENSE.txt", mode: 0644},
+		{source: filepath.Join(root, "manifests", "sources.json"), target: "manifests/sources.json", mode: 0644},
+		{source: filepath.Join(root, "reports", "license-report.md"), target: "reports/license-report.md", mode: 0644},
+		{source: filepath.Join(root, "reports", "compatibility-report.md"), target: "reports/compatibility-report.md", mode: 0644},
+	}
+	for _, spec := range []struct{ sourceDir, targetDir string }{
+		{filepath.Join(workspace, "skill", "references"), "references"},
+		{filepath.Join(workspace, "examples"), "examples"},
+	} {
+		collected, err := collectDirectory(spec.sourceDir, spec.targetDir)
+		if err != nil {
+			return nil, err
+		}
+		files = append(files, collected...)
+	}
+	runtimePath := filepath.Join(root, "manifests", "runtime.sha256")
+	runtimeData, err := os.ReadFile(runtimePath)
+	if err != nil {
+		return nil, err
+	}
+	targetRuntime := "bin/" + platform + "/" + platformExecutable(platform, "terraform")
+	providerRuntime := "provider-mirror/registry.terraform.io/huaweicloud/hcs/" + providerZip
+	if err := verifyRuntimeHashes(root, runtimeData, targetRuntime, providerRuntime); err != nil {
+		return nil, err
+	}
+	var filtered []string
+	for _, line := range strings.Split(string(runtimeData), "\n") {
+		parts := strings.Fields(line)
+		if len(parts) == 2 && parts[1] == targetRuntime {
+			filtered = append(filtered, parts[0]+"  "+parts[1])
+		}
+	}
+	if len(filtered) != 1 {
+		return nil, fmt.Errorf("runtime.sha256 must contain exactly one entry for %s", targetRuntime)
+	}
+	for _, line := range strings.Split(string(runtimeData), "\n") {
+		parts := strings.Fields(line)
+		if len(parts) == 2 && parts[1] == providerRuntime {
+			filtered = append(filtered, parts[0]+"  "+parts[1])
+		}
+	}
+	if len(filtered) != 2 {
+		return nil, fmt.Errorf("runtime.sha256 must contain one entry for the target Provider")
+	}
+	files = append(files, archiveFile{target: "manifests/runtime.sha256", mode: 0644, data: []byte(strings.Join(filtered, "\n") + "\n")})
+
+	var problems []error
+	for _, file := range files {
+		if file.data != nil {
+			continue
+		}
+		info, err := os.Lstat(file.source)
+		if err != nil {
+			problems = append(problems, fmt.Errorf("%s: %w", file.target, err))
+			continue
+		}
+		if !info.Mode().IsRegular() {
+			problems = append(problems, fmt.Errorf("%s must be a regular file", file.target))
+		}
+	}
+	if len(problems) != 0 {
+		return nil, errors.Join(problems...)
+	}
+	return files, nil
+}
+
+func verifyRuntimeHashes(root string, runtimeData []byte, names ...string) error {
+	expected := map[string]string{}
+	for _, line := range strings.Split(string(runtimeData), "\n") {
+		parts := strings.Fields(line)
+		if len(parts) == 2 {
+			expected[parts[1]] = parts[0]
+		}
+	}
+	for _, name := range names {
+		hash, exists := expected[name]
+		if !exists {
+			return fmt.Errorf("runtime.sha256 is missing %s", name)
+		}
+		actual, err := fileHash(filepath.Join(root, "bundle", filepath.FromSlash(name)))
+		if err != nil {
+			return err
+		}
+		if actual != hash {
+			return fmt.Errorf("SHA256 mismatch: %s", name)
+		}
+	}
+	return nil
+}
+
+func collectDirectory(source, target string) ([]archiveFile, error) {
+	var files []archiveFile
+	err := filepath.WalkDir(source, func(path string, entry os.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if entry.IsDir() {
+			return nil
+		}
+		info, err := entry.Info()
+		if err != nil {
+			return err
+		}
+		if !info.Mode().IsRegular() {
+			return fmt.Errorf("expected regular file: %s", path)
+		}
+		relative, err := filepath.Rel(source, path)
+		if err != nil {
+			return err
+		}
+		files = append(files, archiveFile{
+			source: path,
+			target: filepath.ToSlash(filepath.Join(target, relative)),
+			mode:   0644,
+		})
+		return nil
+	})
+	return files, err
+}
+
+func digestFileOrData(file archiveFile) (string, error) {
+	hash := sha256.New()
+	if file.data != nil {
+		_, _ = hash.Write(file.data)
+		return hex.EncodeToString(hash.Sum(nil)), nil
+	}
+	input, err := os.Open(file.source)
+	if err != nil {
+		return "", err
+	}
+	defer input.Close()
+	if _, err := io.Copy(hash, input); err != nil {
+		return "", err
+	}
+	return hex.EncodeToString(hash.Sum(nil)), nil
+}
+
+func writeArchive(path string, files []archiveFile) error {
+	temp, err := os.CreateTemp(filepath.Dir(path), "."+filepath.Base(path)+".tmp-")
+	if err != nil {
+		return err
+	}
+	tempPath := temp.Name()
+	defer os.Remove(tempPath)
+	writer := zip.NewWriter(temp)
+	for _, file := range files {
+		header := &zip.FileHeader{Name: file.target, Method: zip.Deflate}
+		header.SetMode(file.mode)
+		header.SetModTime(time.Date(1980, 1, 1, 0, 0, 0, 0, time.UTC))
+		entry, err := writer.CreateHeader(header)
+		if err != nil {
+			writer.Close()
+			temp.Close()
+			return err
+		}
+		if file.data != nil {
+			_, err = entry.Write(file.data)
+		} else {
+			var input *os.File
+			input, err = os.Open(file.source)
+			if err == nil {
+				_, err = io.Copy(entry, input)
+				input.Close()
+			}
+		}
+		if err != nil {
+			writer.Close()
+			temp.Close()
+			return err
+		}
+	}
+	if err := writer.Close(); err != nil {
+		temp.Close()
+		return err
+	}
+	if err := temp.Close(); err != nil {
+		return err
+	}
+	return os.Rename(tempPath, path)
+}
+
+func fileHash(path string) (string, error) {
+	input, err := os.Open(path)
+	if err != nil {
+		return "", err
+	}
+	defer input.Close()
+	hash := sha256.New()
+	if _, err := io.Copy(hash, input); err != nil {
+		return "", err
+	}
+	return hex.EncodeToString(hash.Sum(nil)), nil
+}
+
+func platformExecutable(platform, tool string) string {
+	if platform == "windows_amd64" {
+		return tool + ".exe"
+	}
+	return tool
+}
