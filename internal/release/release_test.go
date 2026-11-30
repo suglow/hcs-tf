@@ -357,6 +357,70 @@ func TestRepositoryThirdPartyEvidenceCoversBothBundledRuntimes(t *testing.T) {
 	}
 }
 
+func TestReleaseAcceptanceDocumentsRecordM4iEvidence(t *testing.T) {
+	root := filepath.Join("..", "..")
+	documents := []struct {
+		path     string
+		required []string
+	}{
+		{
+			path: "README.md",
+			required: []string{
+				"0.1.0-m4i",
+				"9871639283b96f2b5b89c8a191ea3c2e57d8d9df78f44a3a0949e3aaa9695bb1",
+				"b17f51cd63203b1d2708b7e30057f8c03e4e8d161c18e705e87081e6fe762d58",
+				"feb08cd5156b78ade8943fd759260288079b9db6ce02a28c03b77e84dbcbcda5",
+				"415 个条目",
+				"312 个",
+			},
+		},
+		{
+			path: "reports/release-candidate.md",
+			required: []string{
+				"0.1.0-m4i",
+				"415 个条目",
+				"414 个载荷文件",
+				"312 个 SPDX 软件包",
+				"332 条依赖关系",
+				"388 个许可证或声明文件",
+				"项目许可证",
+			},
+		},
+		{
+			path: "reports/linux-runtime-acceptance.md",
+			required: []string{
+				"0.1.0-m4i",
+				"415 个条目",
+				"network_interfaces=1 external_routes=0",
+				"PATH=/nonexistent",
+			},
+		},
+		{
+			path: "m0-poc/README.md",
+			required: []string{
+				"third-party/THIRD_PARTY_NOTICES.md",
+				"third-party/sbom.json",
+				"项目许可证",
+			},
+		},
+	}
+	for _, document := range documents {
+		data, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(document.path)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		text := string(data)
+		if strings.Contains(text, "0.1.0-m4h") {
+			t.Errorf("%s still references the superseded m4h candidate", document.path)
+		}
+		for _, required := range document.required {
+			if !strings.Contains(text, required) {
+				t.Errorf("%s is missing release evidence %q", document.path, required)
+			}
+		}
+	}
+}
+
 func TestBuildCreatesLinuxTarballWithExecutableModes(t *testing.T) {
 	workspace := writeReleaseFixture(t)
 	result, err := Build(Options{
