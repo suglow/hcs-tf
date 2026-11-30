@@ -1,15 +1,15 @@
 # Linux AMD64 运行时验收
 
-验收日期为 2026 年 11 月 30 日。对象为发布候选 `0.1.0-m4f` 的 Linux ZIP。
+验收日期为 2026 年 11 月 30 日。对象为发布候选 `0.1.0-m4g` 的 Linux ZIP。
 
 ## 候选包
 
 ```text
-hcs-terraform_0.1.0-m4f_linux_amd64.zip
-9aae8724969ceee5188c8d3efd26565d2d868a467c67845cfa21b1827a48acef
+hcs-terraform_0.1.0-m4g_linux_amd64.zip
+428d4a791466643ed463ba2a4b1eb5d2ea34d408966ed1077887cad08e8b4b45
 ```
 
-实际文件 SHA256 与 sidecar 一致。ZIP 共 17 个条目，使用 WSL 原生 `unzip` 解包。包内 CLI 和 Terraform 权限均为 `0755`，Provider 归档中的插件条目包含可执行位。
+实际文件 SHA256 与 sidecar 一致。ZIP 共 24 个条目，使用 WSL 原生 `unzip` 解包。包内 CLI 和 Terraform 权限均为 `0755`，Provider 归档中的插件条目包含可执行位。
 
 ## 环境
 
@@ -27,8 +27,9 @@ hcs-terraform_0.1.0-m4f_linux_amd64.zip
 
 ## 包与运行时检查
 
-- `version --json` 返回 `cli_version=0.1.0-m4f`、`platform=linux_amd64`、Terraform `1.17.1` 和 Provider `2.4.29`。
+- `version --json` 返回 `cli_version=0.1.0-m4g`、`platform=linux_amd64`、Terraform `1.17.1` 和 Provider `2.4.29`。
 - `doctor --bundle <root> --json` 通过 Schema 阶段。
+- 包内 `manifests/upstream/` 包含两套官方 SHA256 清单、分离签名、公钥和验签报告，文件权限均为 `0644`。
 - 包内 Terraform 是静态链接的 AMD64 ELF。
 - `manifests/runtime.sha256` 中的 Terraform 与 Provider 镜像两项在实际解包目录中均通过校验。
 - `catalog list` 返回 198 个资源和 80 个数据源，`catalog show hcs_vpc_subnet` 返回固定 Schema 和源码引用。

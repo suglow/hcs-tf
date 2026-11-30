@@ -16,6 +16,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\run-windows.ps
 
 - [兼容性报告](reports/compatibility-report.md)
 - [许可证核对](reports/license-report.md)
+- [上游发布签名核对](reports/upstream-signatures.md)
 - [官方下载地址和 SHA256](manifests/sources.json)
 - [实际导出的 Provider Schema](bundle/catalog/providers-schema.json)
 

@@ -14,7 +14,7 @@
 
 Linux 来宾启动时确认 PATH 中没有 Python、Go、Terraform、HCS Provider 和 Docker。QEMU 使用 `-nic none`，来宾仅看到 `lo`。Windows 第一次在受限沙箱里运行时，Terraform 已安装 Provider，但沙箱拒绝了到 `127.0.0.1` 的插件连接，导致 Schema RPC 失败。同一脚本在允许本机回环的原生 Windows 上通过。全新 Windows 虚拟机验收仍待执行。
 
-包内 Provider ZIP 与两份官方 Terraform ZIP 的 SHA256 均与上游发布清单一致。CLI 安装方法仅配置文件系统镜像，关闭版本检查。Terraform 提示从该镜像计算的锁文件只覆盖本次运行的平台，因此两个平台都独立初始化和生成锁文件。发布清单签名未单独验签。 [Terraform 1.17.1 发布页](https://releases.hashicorp.com/terraform/1.17.1/) · [HCS Provider 2.4.29 发布资产](https://github.com/huaweicloud/terraform-provider-hcs/releases/expanded_assets/v2.4.29)
+包内 Provider ZIP 与两份官方 Terraform ZIP 的 SHA256 均与上游发布清单一致。CLI 安装方法仅配置文件系统镜像，关闭版本检查。Terraform 提示从该镜像计算的锁文件只覆盖本次运行的平台，因此两个平台都独立初始化和生成锁文件。两份 SHA256 清单已分别通过 HashiCorp 和 HCS 发布公钥完成 GPG 验签，详见 [上游发布签名核对](upstream-signatures.md)。 [Terraform 1.17.1 发布页](https://releases.hashicorp.com/terraform/1.17.1/) · [HCS Provider 2.4.29 发布资产](https://github.com/huaweicloud/terraform-provider-hcs/releases/expanded_assets/v2.4.29)
 
 - [Linux 测试报告](linux-test-report.json) · [Linux 来宾日志](linux-guest-console.log)
 - [Windows 测试报告](windows-test-report.json)

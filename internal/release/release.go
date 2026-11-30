@@ -166,8 +166,15 @@ func collectFiles(workspace, platform string, versions sourceManifest) ([]archiv
 		{source: filepath.Join(root, "bundle", "licenses", "hcs-LICENSE"), target: "bundle/licenses/hcs-LICENSE", mode: 0644},
 		{source: filepath.Join(root, "bundle", "licenses", "hcs-sdk-APACHE-LICENSE.txt"), target: "bundle/licenses/hcs-sdk-APACHE-LICENSE.txt", mode: 0644},
 		{source: filepath.Join(root, "manifests", "sources.json"), target: "manifests/sources.json", mode: 0644},
+		{source: filepath.Join(root, "manifests", "upstream", "terraform_1.17.1_SHA256SUMS"), target: "manifests/upstream/terraform_1.17.1_SHA256SUMS", mode: 0644},
+		{source: filepath.Join(root, "manifests", "upstream", "terraform_1.17.1_SHA256SUMS.sig"), target: "manifests/upstream/terraform_1.17.1_SHA256SUMS.sig", mode: 0644},
+		{source: filepath.Join(root, "manifests", "upstream", "terraform-provider-hcs_2.4.29_SHA256SUMS"), target: "manifests/upstream/terraform-provider-hcs_2.4.29_SHA256SUMS", mode: 0644},
+		{source: filepath.Join(root, "manifests", "upstream", "terraform-provider-hcs_2.4.29_SHA256SUMS.sig"), target: "manifests/upstream/terraform-provider-hcs_2.4.29_SHA256SUMS.sig", mode: 0644},
+		{source: filepath.Join(root, "manifests", "upstream", "hashicorp-public-key.asc"), target: "manifests/upstream/hashicorp-public-key.asc", mode: 0644},
+		{source: filepath.Join(root, "manifests", "upstream", "huaweicloud-public-key.asc"), target: "manifests/upstream/huaweicloud-public-key.asc", mode: 0644},
 		{source: filepath.Join(root, "reports", "license-report.md"), target: "reports/license-report.md", mode: 0644},
 		{source: filepath.Join(root, "reports", "compatibility-report.md"), target: "reports/compatibility-report.md", mode: 0644},
+		{source: filepath.Join(root, "reports", "upstream-signatures.md"), target: "reports/upstream-signatures.md", mode: 0644},
 	}
 	for _, spec := range []struct{ sourceDir, targetDir string }{
 		{filepath.Join(workspace, "skill", "references"), "references"},

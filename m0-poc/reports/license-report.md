@@ -12,4 +12,4 @@ Terraform 1.17.1 许可证允许复制、再分发及非生产使用，并要求
 
 HCS Provider 的公开发行包需继续附带 MPL 文本、保留上游声明，并告知接收方如何取得对应源码。可直接使用包内源码归档，也可从华为 v2.4.29 Release 获取。 [华为 v2.4.29 Release](https://github.com/huaweicloud/terraform-provider-hcs/releases/tag/v2.4.29) · [MPL 2.0 第 3 节](https://www.mozilla.org/en-US/MPL/2.0/#distribution-of-executable-form) · [Apache 2.0 第 4 节](https://www.apache.org/licenses/LICENSE-2.0)
 
-正式对外发行前仍需盘点两套二进制的第三方依赖及其再分发声明，形成完整清单。此次核对覆盖了随包附带的上游许可证和 HCS 对应源码。
+Terraform 和 HCS Provider 的官方 SHA256 清单、公钥与分离签名已核对，详情见 [上游发布签名核对](upstream-signatures.md)。正式对外发行前仍需盘点两套二进制的第三方传递依赖及其再分发声明，形成完整清单。此次核对覆盖了随包附带的上游许可证、HCS 对应源码和发布签名证据。

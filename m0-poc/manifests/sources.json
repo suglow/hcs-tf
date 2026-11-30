@@ -2,7 +2,13 @@
   "terraform_version": "1.17.1",
   "hcs_provider_version": "2.4.29",
   "terraform_checksums_url": "https://releases.hashicorp.com/terraform/1.17.1/terraform_1.17.1_SHA256SUMS",
+  "terraform_checksums_signature_url": "https://releases.hashicorp.com/terraform/1.17.1/terraform_1.17.1_SHA256SUMS.72D7468F.sig",
+  "terraform_signing_key_url": "https://www.hashicorp.com/.well-known/pgp-key.txt",
+  "terraform_signing_key_fingerprint": "C874011F0AB405110D02105534365D9472D7468F",
   "provider_checksums_url": "https://github.com/huaweicloud/terraform-provider-hcs/releases/download/v2.4.29/terraform-provider-hcs_2.4.29_SHA256SUMS",
+  "provider_checksums_signature_url": "https://github.com/huaweicloud/terraform-provider-hcs/releases/download/v2.4.29/terraform-provider-hcs_2.4.29_SHA256SUMS.sig",
+  "provider_signing_key_url": "https://registry.terraform.io/v1/providers/huaweicloud/hcs/2.4.29/download/linux/amd64",
+  "provider_signing_key_fingerprint": "F525CEF54637C06794CC5C674FFE1736199213B8",
   "assets": [
     {
       "file": "terraform_1.17.1_linux_amd64.zip",

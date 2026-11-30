@@ -35,8 +35,15 @@ func writeReleaseFixture(t *testing.T) string {
 		"m0-poc/bundle/licenses/hcs-sdk-APACHE-LICENSE.txt":                                                                   "sdk-license",
 		"m0-poc/manifests/sources.json":                                                                                       `{"terraform_version":"1.17.1","hcs_provider_version":"2.4.29"}`,
 		"m0-poc/manifests/runtime.sha256":                                                                                     "hash  bin/linux_amd64/terraform\nother  bin/windows_amd64/terraform.exe\nprovider  provider-mirror/registry.terraform.io/huaweicloud/hcs/terraform-provider-hcs_2.4.29_linux_amd64.zip\n",
+		"m0-poc/manifests/upstream/terraform_1.17.1_SHA256SUMS":                                                               "fixture-terraform-checksums\n",
+		"m0-poc/manifests/upstream/terraform_1.17.1_SHA256SUMS.sig":                                                           "fixture-terraform-signature\n",
+		"m0-poc/manifests/upstream/terraform-provider-hcs_2.4.29_SHA256SUMS":                                                   "fixture-provider-checksums\n",
+		"m0-poc/manifests/upstream/terraform-provider-hcs_2.4.29_SHA256SUMS.sig":                                               "fixture-provider-signature\n",
+		"m0-poc/manifests/upstream/hashicorp-public-key.asc":                                                                  "fixture-hashicorp-key\n",
+		"m0-poc/manifests/upstream/huaweicloud-public-key.asc":                                                                "fixture-huaweicloud-key\n",
 		"m0-poc/reports/license-report.md":                                                                                    "# licenses\n",
 		"m0-poc/reports/compatibility-report.md":                                                                              "# compatibility\n",
+		"m0-poc/reports/upstream-signatures.md":                                                                               "# upstream signatures\n",
 	}
 	for name, contents := range files {
 		path := filepath.Join(root, filepath.FromSlash(name))
@@ -191,6 +198,41 @@ func TestBuildIsByteReproducible(t *testing.T) {
 	}
 	if hashes[0] != hashes[1] {
 		t.Fatalf("archives differ: %s != %s", hashes[0], hashes[1])
+	}
+}
+
+func TestBuildPackagesUpstreamSignatureEvidence(t *testing.T) {
+	workspace := writeReleaseFixture(t)
+	result, err := Build(Options{
+		Workspace: workspace,
+		OutputDir: filepath.Join(t.TempDir(), "release"),
+		Platform:  "linux_amd64",
+		Version:   "0.1.0-test",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	archive, err := zip.OpenReader(result.Archive)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer archive.Close()
+	names := make(map[string]bool, len(archive.File))
+	for _, entry := range archive.File {
+		names[entry.Name] = true
+	}
+	for _, required := range []string{
+		"manifests/upstream/terraform_1.17.1_SHA256SUMS",
+		"manifests/upstream/terraform_1.17.1_SHA256SUMS.sig",
+		"manifests/upstream/terraform-provider-hcs_2.4.29_SHA256SUMS",
+		"manifests/upstream/terraform-provider-hcs_2.4.29_SHA256SUMS.sig",
+		"manifests/upstream/hashicorp-public-key.asc",
+		"manifests/upstream/huaweicloud-public-key.asc",
+		"reports/upstream-signatures.md",
+	} {
+		if !names[required] {
+			t.Errorf("archive is missing upstream signature evidence %s", required)
+		}
 	}
 }
 
