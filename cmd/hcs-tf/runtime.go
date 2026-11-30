@@ -84,7 +84,7 @@ func (rt *toolchain) configure(dir string) error {
 	data := fmt.Sprintf("disable_checkpoint = true\nprovider_installation {\n filesystem_mirror {\n path = %s\n include = [%q]\n }\n}\n", strconv.Quote(path), address)
 	return os.WriteFile(rt.config, []byte(data), 0600)
 }
-func (rt toolchain) exec(ctx context.Context, dir string, args ...string) ([]byte, error) {
+func (rt toolchain) exec(ctx context.Context, dir string, args ...string) ([]byte, []byte, error) {
 	cmd := exec.CommandContext(ctx, rt.binary, args...)
 	cmd.Dir = dir
 	cmd.Env = []string{"TF_CLI_CONFIG_FILE=" + rt.config, "TF_IN_AUTOMATION=1", "CHECKPOINT_DISABLE=1"}
@@ -97,7 +97,7 @@ func (rt toolchain) exec(ctx context.Context, dir string, args ...string) ([]byt
 	cmd.Stderr = &stderr
 	data, err := cmd.Output()
 	if err != nil {
-		return data, fmt.Errorf("terraform %s: %w: %s", args[0], err, strings.TrimSpace(stderr.String()))
+		return data, stderr.Bytes(), fmt.Errorf("terraform %s: %w: %s", args[0], err, strings.TrimSpace(stderr.String()))
 	}
-	return data, nil
+	return data, stderr.Bytes(), nil
 }

@@ -29,7 +29,7 @@ chmod +x ./m0-poc/bundle/bin/linux_amd64/terraform
 
 `--bundle` 指向同时包含 `bundle/` 和 `manifests/` 的包根目录，默认取可执行文件所在目录。Windows 需要允许 Terraform 与 Provider 通过本机回环通信。验证使用受信任的本地 HCS 工程、固定 Provider、默认 mock 和显式 plan，用例可放在根目录或 `tests/`。本阶段支持扁平模块，模块调用、额外 Provider 和 tfvars 文件会收到范围诊断。
 
-`validate` 将源文件复制到临时目录，执行格式检查、本地镜像初始化、静态验证和 mock 测试。每次运行使用独立报告目录。stdout 返回 JSON，`report` 指向持久化摘要，同目录保存各阶段 Terraform 输出。退出码 0 表示全部预期用例通过，1 表示工程或测试失败，2 用于参数、运行包及环境故障。
+`validate` 将源文件复制到临时目录，执行格式检查、本地镜像初始化、静态验证和 mock 测试。每次运行使用独立报告目录。stdout 返回 JSON，`report` 指向持久化摘要，同目录保存各阶段 Terraform 的 stdout 和 stderr。报告包含唯一 `run_id`、CLI/Terraform/Provider 版本、平台、有序阶段状态、退出码、耗时、原始诊断和资源地址，Agent 可据此区分可修复工程错误与运行环境故障。退出码 0 表示全部预期用例通过，1 表示工程或测试失败，2 用于参数、运行包及环境故障。
 
 ## 离线目录查询
 

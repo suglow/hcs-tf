@@ -2,27 +2,79 @@ package main
 
 import (
 	"context"
+	"crypto/rand"
+	"encoding/hex"
 	"encoding/json"
 	"flag"
 	"fmt"
 	"io"
 	"os"
 	"path/filepath"
+	"runtime"
 	"time"
+
+	"hcs-tf/internal/catalog"
 )
 
+type stageResult struct {
+	Name        string            `json:"name"`
+	Status      string            `json:"status"`
+	Command     []string          `json:"command,omitempty"`
+	StartedAt   time.Time         `json:"started_at"`
+	DurationMS  int64             `json:"duration_ms"`
+	ExitCode    int               `json:"exit_code"`
+	Stdout      string            `json:"stdout,omitempty"`
+	Stderr      string            `json:"stderr,omitempty"`
+	OutputFile  string            `json:"output_file,omitempty"`
+	StderrFile  string            `json:"stderr_file,omitempty"`
+	Detail      string            `json:"detail,omitempty"`
+	Diagnostics []json.RawMessage `json:"diagnostics,omitempty"`
+}
+
 type report struct {
-	Report        string            `json:"report,omitempty"`
-	Expected      int               `json:"expected,omitempty"`
-	Passed        int               `json:"passed"`
-	Diagnostics   []json.RawMessage `json:"diagnostics,omitempty"`
-	SchemaVersion int               `json:"schema_version"`
-	Status        string            `json:"status"`
-	Stage         string            `json:"stage"`
-	Detail        string            `json:"detail,omitempty"`
+	Report           string            `json:"report,omitempty"`
+	Expected         int               `json:"expected,omitempty"`
+	Passed           int               `json:"passed"`
+	Diagnostics      []json.RawMessage `json:"diagnostics,omitempty"`
+	SchemaVersion    int               `json:"schema_version"`
+	RunID            string            `json:"run_id,omitempty"`
+	CLIVersion       string            `json:"cli_version,omitempty"`
+	TerraformVersion string            `json:"terraform_version,omitempty"`
+	Provider         string            `json:"provider,omitempty"`
+	ProviderVersion  string            `json:"provider_version,omitempty"`
+	Platform         string            `json:"platform,omitempty"`
+	Status           string            `json:"status"`
+	Stage            string            `json:"stage"`
+	Detail           string            `json:"detail,omitempty"`
+	Stages           []stageResult     `json:"stages,omitempty"`
 }
 
 func main() { os.Exit(run(os.Args[1:], os.Stdout)) }
+
+func newRunID() (string, error) {
+	var random [16]byte
+	if _, err := rand.Read(random[:]); err != nil {
+		return "", fmt.Errorf("generate run ID: %w", err)
+	}
+	return hex.EncodeToString(random[:]), nil
+}
+
+func initializeValidationReport(r *report) error {
+	if r.RunID == "" {
+		runID, err := newRunID()
+		if err != nil {
+			return err
+		}
+		r.RunID = runID
+	}
+	r.CLIVersion = Version
+	r.TerraformVersion = "1.17.1"
+	r.Provider = address
+	r.ProviderVersion = catalog.Version
+	r.Platform = runtime.GOOS + "_" + runtime.GOARCH
+	return nil
+}
+
 func run(args []string, out io.Writer) int {
 	if len(args) > 0 && args[0] == "catalog" {
 		return runCatalog(args[1:], out)
@@ -87,12 +139,12 @@ func run(args []string, out io.Writer) int {
 		result.Detail = err.Error()
 		return 2
 	}
-	if _, err := rt.exec(ctx, work, "init", "-backend=false", "-input=false", "-no-color"); err != nil {
+	if _, _, err := rt.exec(ctx, work, "init", "-backend=false", "-input=false", "-no-color"); err != nil {
 		result.Detail = err.Error()
 		return 2
 	}
 	result.Stage = "schema"
-	raw, err := rt.exec(ctx, work, "providers", "schema", "-json")
+	raw, _, err := rt.exec(ctx, work, "providers", "schema", "-json")
 	if err != nil {
 		result.Detail = err.Error()
 		return 2

@@ -64,6 +64,34 @@ func TestValidateActualProjects(t *testing.T) {
 			if _, err := os.Stat(r.Report); err != nil {
 				t.Fatal(err)
 			}
+			persistedData, err := os.ReadFile(r.Report)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var persisted report
+			if err = json.Unmarshal(persistedData, &persisted); err != nil {
+				t.Fatal(err)
+			}
+			if persisted.RunID == "" || persisted.CLIVersion == "" ||
+				persisted.TerraformVersion != "1.17.1" ||
+				persisted.ProviderVersion != "2.4.29" || persisted.Platform == "" {
+				t.Fatalf("incomplete persisted metadata: %s", persistedData)
+			}
+			if len(persisted.Stages) == 0 || persisted.Stages[len(persisted.Stages)-1].Name != tc.stage {
+				t.Fatalf("unexpected persisted stages: %s", persistedData)
+			}
+			for index, stage := range persisted.Stages {
+				last := index == len(persisted.Stages)-1
+				wantFailed := last && code != 0
+				if (stage.Status == "failed") != wantFailed {
+					t.Fatalf("stage %s status %q: %s", stage.Name, stage.Status, persistedData)
+				}
+				if stage.Name != "workspace" && stage.Name != "preflight" && stage.Name != "integrity" {
+					if stage.OutputFile == "" || stage.StderrFile == "" {
+						t.Fatalf("stage %s did not retain output paths: %s", stage.Name, persistedData)
+					}
+				}
+			}
 			if _, err := os.Stat(filepath.Join(src, ".terraform")); !os.IsNotExist(err) {
 				t.Fatal("input was modified")
 			}

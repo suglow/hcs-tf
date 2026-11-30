@@ -20,6 +20,58 @@ func (r *report) fail(err error, code int) int {
 	return code
 }
 
+type terraformRuntime interface {
+	configure(string) error
+	exec(context.Context, string, ...string) ([]byte, []byte, error)
+}
+
+func loadValidationRuntime(root string) (terraformRuntime, error) {
+	rt, err := loadRuntime(root)
+	if err != nil {
+		return nil, err
+	}
+	return &rt, nil
+}
+
+func (r *report) beginStage(name string, command ...string) int {
+	r.Stage = name
+	r.Stages = append(r.Stages, stageResult{
+		Name:      name,
+		Status:    "running",
+		Command:   command,
+		StartedAt: time.Now().UTC(),
+	})
+	return len(r.Stages) - 1
+}
+
+func (r *report) finishStage(index int, stdout, stderr []byte, code int, failure error) {
+	stage := &r.Stages[index]
+	stage.DurationMS = time.Since(stage.StartedAt).Milliseconds()
+	stage.ExitCode = code
+	stage.Stdout = string(stdout)
+	stage.Stderr = string(stderr)
+	stage.Status = "passed"
+	if failure != nil || code != 0 {
+		stage.Status = "failed"
+		if failure != nil {
+			stage.Detail = failure.Error()
+		}
+	}
+}
+
+func (r *report) failStage(index int, stdout, stderr []byte, err error, code int) int {
+	r.finishStage(index, stdout, stderr, code, err)
+	return r.fail(err, code)
+}
+
+func terraformEvidence(stdout, stderr []byte) []byte {
+	output := make([]byte, 0, len(stdout)+len(stderr)+1)
+	output = append(output, stdout...)
+	output = append(output, '\n')
+	output = append(output, stderr...)
+	return output
+}
+
 func terraformFailureExitCode(stage string, output []byte, err error) int {
 	if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) || errors.Is(err, exec.ErrNotFound) {
 		return 2
@@ -63,6 +115,17 @@ func terraformFailureExitCode(stage string, output []byte, err error) int {
 }
 
 func validateProject(root, project, output string, r *report) (code int) {
+	return validateProjectWithRuntime(root, project, output, r, loadValidationRuntime)
+}
+
+func validateProjectWithRuntime(
+	root, project, output string,
+	r *report,
+	loadRuntime func(string) (terraformRuntime, error),
+) (code int) {
+	if err := initializeValidationReport(r); err != nil {
+		return r.fail(err, 2)
+	}
 	r.Stage = "workspace"
 	if output == "" {
 		output = os.TempDir()
@@ -74,7 +137,7 @@ func validateProject(root, project, output string, r *report) (code int) {
 	if err = os.MkdirAll(output, 0700); err != nil {
 		return r.fail(err, 2)
 	}
-	dir, err := os.MkdirTemp(output, "hcs-run-")
+	dir, err := os.MkdirTemp(output, "hcs-run-"+r.RunID+"-")
 	if err != nil {
 		return r.fail(err, 2)
 	}
@@ -88,27 +151,35 @@ func validateProject(root, project, output string, r *report) (code int) {
 			code = r.fail(err, 2)
 		}
 	}()
+
+	workspace := r.beginStage("workspace")
+	r.finishStage(workspace, nil, nil, 0, nil)
+
+	preflight := r.beginStage("preflight")
 	work, err := os.MkdirTemp("", "hcs-project-")
 	if err != nil {
-		return r.fail(err, 2)
+		return r.failStage(preflight, nil, nil, err, 2)
 	}
 	defer os.RemoveAll(work)
-	r.Stage = "preflight"
 	r.Expected, err = prepareProject(project, work)
 	if err != nil {
-		return r.fail(err, 1)
+		return r.failStage(preflight, nil, nil, err, 1)
 	}
 	if err = stageProviderLock(root, project, work); err != nil {
-		return r.fail(err, 1)
+		return r.failStage(preflight, nil, nil, err, 1)
 	}
-	r.Stage = "integrity"
+	r.finishStage(preflight, nil, nil, 0, nil)
+
+	integrity := r.beginStage("integrity")
 	rt, err := loadRuntime(root)
 	if err != nil {
-		return r.fail(err, 2)
+		return r.failStage(integrity, nil, nil, err, 2)
 	}
 	if err = rt.configure(work); err != nil {
-		return r.fail(err, 2)
+		return r.failStage(integrity, nil, nil, err, 2)
 	}
+	r.finishStage(integrity, nil, nil, 0, nil)
+
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
 	stages := [][]string{
@@ -118,45 +189,65 @@ func validateProject(root, project, output string, r *report) (code int) {
 		{"test", "-json", "-no-color"},
 	}
 	for _, args := range stages {
-		r.Stage = args[0]
-		data, execErr := rt.exec(ctx, work, args...)
-		if err = os.WriteFile(filepath.Join(dir, r.Stage+".out"), data, 0600); err != nil {
-			return r.fail(err, 2)
+		stage := r.beginStage(args[0], args...)
+		stdout, stderr, execErr := rt.exec(ctx, work, args...)
+		outputFile := filepath.Join(dir, args[0]+".out")
+		stderrFile := filepath.Join(dir, args[0]+".stderr")
+		r.Stages[stage].OutputFile = outputFile
+		r.Stages[stage].StderrFile = stderrFile
+		if err = os.WriteFile(outputFile, stdout, 0600); err != nil {
+			return r.failStage(stage, stdout, stderr, err, 2)
+		}
+		if err = os.WriteFile(stderrFile, stderr, 0600); err != nil {
+			return r.failStage(stage, stdout, stderr, err, 2)
 		}
 		if ctx.Err() != nil {
-			return r.fail(ctx.Err(), 2)
+			failure := ctx.Err()
+			if execErr != nil {
+				failure = execErr
+			}
+			return r.failStage(stage, stdout, stderr, failure, 2)
 		}
-		switch r.Stage {
+		evidence := terraformEvidence(stdout, stderr)
+		switch args[0] {
 		case "validate":
 			var v struct {
 				Valid       bool
 				Diagnostics []json.RawMessage
 			}
-			if err = json.Unmarshal(data, &v); err != nil {
+			if err = json.Unmarshal(stdout, &v); err != nil {
+				failure := err
+				failureCode := 2
 				if execErr != nil {
-					return r.fail(execErr, terraformFailureExitCode(r.Stage, data, execErr))
+					failure = execErr
+					failureCode = terraformFailureExitCode(args[0], evidence, execErr)
 				}
-				return r.fail(err, 2)
+				return r.failStage(stage, stdout, stderr, failure, failureCode)
 			}
 			r.Diagnostics = v.Diagnostics
+			r.Stages[stage].Diagnostics = v.Diagnostics
 			if !v.Valid {
 				failure := execErr
 				if failure == nil {
 					failure = fmt.Errorf("Terraform validation failed")
 				}
-				return r.fail(failure, terraformFailureExitCode(r.Stage, data, execErr))
+				return r.failStage(stage, stdout, stderr, failure, terraformFailureExitCode(args[0], evidence, execErr))
 			}
 		case "test":
-			if err = readTestEvents(data, r); err != nil {
+			diagnosticsBefore := len(r.Diagnostics)
+			if err = readTestEvents(stdout, r); err != nil {
+				r.Stages[stage].Diagnostics = append([]json.RawMessage(nil), r.Diagnostics[diagnosticsBefore:]...)
 				if execErr != nil {
-					return r.fail(execErr, terraformFailureExitCode(r.Stage, data, execErr))
+					return r.failStage(stage, stdout, stderr, execErr, terraformFailureExitCode(args[0], evidence, execErr))
 				}
-				return r.fail(err, 1)
+				return r.failStage(stage, stdout, stderr, err, 1)
 			}
+			r.Stages[stage].Diagnostics = append([]json.RawMessage(nil), r.Diagnostics[diagnosticsBefore:]...)
 		}
 		if execErr != nil {
-			return r.fail(execErr, terraformFailureExitCode(r.Stage, data, execErr))
+			return r.failStage(stage, stdout, stderr, execErr, terraformFailureExitCode(args[0], evidence, execErr))
 		}
+		r.finishStage(stage, stdout, stderr, 0, nil)
 	}
 	r.Status = "passed"
 	return 0
