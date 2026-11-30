@@ -129,8 +129,15 @@ func TestValidateUsesTheProjectProviderLock(t *testing.T) {
 
 	var out bytes.Buffer
 	code := run([]string{"validate", "--bundle", root, "--project", src, "--out", t.TempDir(), "--json"}, &out)
-	if code == 0 {
-		t.Fatalf("validate ignored the project lock: %s", out.String())
+	if code != 1 {
+		t.Fatalf("validate exit %d, want project init failure 1: %s", code, out.String())
+	}
+	var result report
+	if err := json.Unmarshal(out.Bytes(), &result); err != nil {
+		t.Fatal(err)
+	}
+	if result.Stage != "init" {
+		t.Fatalf("failure stage %q, want init: %s", result.Stage, out.String())
 	}
 	after, err := os.ReadFile(lockPath)
 	if err != nil {

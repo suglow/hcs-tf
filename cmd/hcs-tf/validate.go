@@ -97,7 +97,6 @@ func terraformFailureExitCode(stage string, output []byte, err error) int {
 		"plugin did not respond",
 		"plugin encountered an error",
 		"provider process",
-		"provider plugin",
 		"error while launching plugin",
 		"provider server",
 	} {
@@ -188,7 +187,7 @@ func validateProjectWithRuntime(
 	defer cancel()
 	stages := [][]string{
 		{"fmt", "-check", "-recursive", "-diff", "-no-color"},
-		{"init", "-backend=false", "-input=false", "-no-color"},
+		{"init", "-backend=false", "-input=false", "-lockfile=readonly", "-no-color"},
 		{"validate", "-json"},
 		{"test", "-json", "-no-color"},
 	}
