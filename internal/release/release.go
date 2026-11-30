@@ -24,6 +24,7 @@ import (
 const (
 	manifestSchemaVersion = 1
 	sbomArchivePath       = "bundle/licenses/third-party/sbom.json"
+	licenseEvidenceRoot   = "bundle/licenses/"
 )
 
 var safeVersionPattern = regexp.MustCompile(`^[0-9A-Za-z][0-9A-Za-z._-]*$`)
@@ -417,6 +418,15 @@ func validateSBOMLicenseReferences(files []archiveFile) error {
 			if locator == "" || strings.Contains(locator, "\\") || path.IsAbs(locator) ||
 				path.Clean(locator) != locator || locator == ".." || strings.HasPrefix(locator, "../") {
 				problems = append(problems, fmt.Sprintf("%s has unsafe license-file locator %q", component.Name, locator))
+				continue
+			}
+			if !strings.HasPrefix(locator, licenseEvidenceRoot) {
+				problems = append(problems, fmt.Sprintf(
+					"%s has license-file locator outside %s: %q",
+					component.Name,
+					licenseEvidenceRoot,
+					locator,
+				))
 				continue
 			}
 			if _, ok := targets[locator]; !ok {

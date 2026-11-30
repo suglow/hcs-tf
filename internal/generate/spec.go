@@ -81,6 +81,7 @@ const (
 	assertionReference assertionKind = iota
 	assertionVariable
 	assertionLiteral
+	assertionCountOnly
 )
 
 type assertion struct {
@@ -335,6 +336,15 @@ func collectValueAssertions(resource Resource, path []pathPart, value any, varia
 		}
 		return assertions, nil
 	case []any:
+		if len(typed) == 0 {
+			return []assertion{{
+				resource:        resource,
+				path:            path,
+				kind:            assertionCountOnly,
+				collection:      true,
+				collectionCount: 0,
+			}}, nil
+		}
 		var assertions []assertion
 		for i, item := range typed {
 			if name, ok, err := parseVariable(item); err != nil {

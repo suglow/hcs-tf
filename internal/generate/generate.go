@@ -260,11 +260,13 @@ func renderTest(spec resolvedSpec) (string, error) {
 		for index < len(spec.assertions) &&
 			spec.assertions[index].collection &&
 			renderPath(spec.assertions[index].path) == expression {
-			value, err := renderCollectionMember(spec.assertions[index])
-			if err != nil {
-				return "", err
+			if spec.assertions[index].kind != assertionCountOnly {
+				value, err := renderCollectionMember(spec.assertions[index])
+				if err != nil {
+					return "", err
+				}
+				expected = append(expected, value)
 			}
-			expected = append(expected, value)
 			index++
 		}
 		conditions = append(conditions, fmt.Sprintf("length(%s) == %d", expression, assertion.collectionCount))
@@ -298,6 +300,8 @@ func renderCollectionMember(assertion assertion) (string, error) {
 		default:
 			return "", fmt.Errorf("unsupported collection literal %T", value)
 		}
+	case assertionCountOnly:
+		return "", fmt.Errorf("count-only assertion has no collection member")
 	default:
 		return "", fmt.Errorf("unsupported collection assertion kind %d", assertion.kind)
 	}

@@ -166,7 +166,11 @@ func validateProjectWithRuntime(
 		return r.failStage(preflight, nil, nil, err, 1)
 	}
 	if err = stageProviderLock(root, project, work); err != nil {
-		return r.failStage(preflight, nil, nil, err, 1)
+		code := 1
+		if errors.Is(err, errPackageProviderLock) {
+			code = 2
+		}
+		return r.failStage(preflight, nil, nil, err, code)
 	}
 	r.finishStage(preflight, nil, nil, 0, nil)
 

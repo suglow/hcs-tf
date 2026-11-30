@@ -123,7 +123,7 @@ go build -o ./dist/hcs-release.exe ./cmd/hcs-release
 
 发布工具会检查 CLI 是目标平台的 AMD64 格式，错配时不会生成归档。每个包只在 `bin/<platform>/` 中放当前平台的 CLI，在 `bundle/bin/<platform>/` 和 Provider 镜像中放当前平台的固定运行时，并包含 `SKILL.md`、spec 参考、示例、198/80 项目录、HCS Provider 2.4.29 源码归档、上游许可证、来源清单、兼容性及许可证报告。`manifests/upstream/` 还携带 Terraform 与 Provider 的官方 SHA256 清单、分离签名、公钥和验签报告。Linux 同时生成 ZIP 和系统 `tar` 可直接解开的 `.tar.gz`，Windows 生成 ZIP。`release.json` 记录包内逐文件 SHA256。归档使用固定时间戳和排序后的条目，同一输入可重复生成相同字节。
 
-2026-11-30 的最终本地候选 `0.1.0-m4j` 由该脚本从提交 `b8ff57b` 生成。三个归档各有 416 个条目，`release.json` 分别记录 415 个载荷文件。包内 SPDX 2.3 SBOM 覆盖 312 个软件包、332 条依赖关系和 388 个许可证或声明文件，三条 `license-file` 路径均在各自归档内唯一解析。跨平台 Provider 锁包含 Windows 与 Linux 两个 `h1` 校验值。两次独立构建的三个归档逐字节一致。
+2026-11-30 的最终本地候选 `0.1.0-m4j` 由该脚本从提交 `b8ff57b` 生成。三个归档各有 416 个条目，`release.json` 分别记录 415 个载荷文件。包内 SPDX 2.3 SBOM 覆盖 312 个软件包、332 条依赖关系和 388 个许可证或声明文件，388 条 `license-file` 引用均在各自归档内唯一解析。跨平台 Provider 锁包含 Windows 与 Linux 两个 `h1` 校验值。两次独立构建的三个归档逐字节一致。
 
 Windows ZIP 解压后通过 `version`、允许本机回环的 `doctor`、目录查询和 1/1 mock plan。包内 `SKILL.md` 分别从文本与 Mermaid 架构图生成 VPC、子网、安全组和 ECS 工程，两次完整验证均通过。可修复场景在第 2 轮通过，持续失败场景在第 3 轮以相同关联诊断交接。Linux `.tar.gz` 仅使用 WSL2 Ubuntu 26.04 来宾自带的 `tar` 解开，与同版本 ZIP 的 416 个条目逐文件一致，并在仅启用回环且 `PATH=/nonexistent` 的网络命名空间中通过 `version`、目录查询、`doctor`、生成 7 个资源、5 个引用和 1/1 mock plan。两套官方 SHA256 清单分别由 HashiCorp 与 HCS 发布密钥完成 GPG 验签，签名证据随两个平台的包分发。
 

@@ -288,6 +288,31 @@ func TestBuildRejectsSBOMLicenseReferenceOutsideArchive(t *testing.T) {
 	}
 }
 
+func TestBuildRejectsSBOMLicenseReferenceOutsideLicenseEvidence(t *testing.T) {
+	workspace := writeReleaseFixture(t)
+	writeFixtureSBOM(t, workspace, "SKILL.md")
+	_, err := Build(Options{
+		Workspace: workspace,
+		OutputDir: filepath.Join(t.TempDir(), "release"),
+		Platform:  "linux_amd64",
+		Version:   "0.1.0-test",
+	})
+	if err == nil || !strings.Contains(err.Error(), "license-file") ||
+		!strings.Contains(err.Error(), "bundle/licenses/") {
+		t.Fatalf("expected a license evidence directory error, got %v", err)
+	}
+}
+
+func TestValidateSBOMLicenseReferencesRejectsDuplicateArchiveTargets(t *testing.T) {
+	err := validateSBOMLicenseReferences([]archiveFile{
+		{target: "bundle/licenses/third-party/first", data: []byte("first")},
+		{target: "bundle/licenses/third-party/first", data: []byte("second")},
+	})
+	if err == nil || !strings.Contains(err.Error(), "duplicate target") {
+		t.Fatalf("expected duplicate archive target error, got %v", err)
+	}
+}
+
 func TestBuiltArchivesResolveEverySBOMLicenseFile(t *testing.T) {
 	workspace := writeReleaseFixture(t)
 	writeFixtureSBOM(t, workspace, "bundle/licenses/third-party/components/example/LICENSE")
@@ -623,6 +648,7 @@ func TestReleaseAcceptanceDocumentsRecordFinalCandidateEvidence(t *testing.T) {
 				"416 个条目",
 				"415 个载荷文件",
 				"388 个许可证或声明文件",
+				"388 条 `license-file` 引用",
 				"文本与 Mermaid 架构图",
 				"早期 m4f Agent 验收",
 			},

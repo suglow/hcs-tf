@@ -210,6 +210,49 @@ func TestValidationReportPersistsPreflightFailure(t *testing.T) {
 	}
 }
 
+func TestValidationTreatsInvalidPackageProviderLockAsRuntimeFailure(t *testing.T) {
+	tests := []struct {
+		name, contents string
+	}{
+		{name: "missing"},
+		{name: "invalid", contents: "provider \"registry.terraform.io/huaweicloud/hcs\" {}\n"},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			project := writeReportProject(t)
+			if err := os.Remove(filepath.Join(project, ".terraform.lock.hcl")); err != nil {
+				t.Fatal(err)
+			}
+			root := t.TempDir()
+			manifestDir := filepath.Join(root, "manifests")
+			if err := os.MkdirAll(manifestDir, 0700); err != nil {
+				t.Fatal(err)
+			}
+			if tc.contents != "" {
+				if err := os.WriteFile(filepath.Join(manifestDir, "provider-lock.hcl"), []byte(tc.contents), 0600); err != nil {
+					t.Fatal(err)
+				}
+			}
+
+			result := report{SchemaVersion: 1, Status: "failed", Stage: "workspace"}
+			code := validateProjectWithRuntime(
+				root,
+				project,
+				t.TempDir(),
+				&result,
+				reportRuntimeLoader(reportContractRuntime{}),
+			)
+			if code != 2 {
+				t.Fatalf("exit %d, want package runtime failure: %+v", code, result)
+			}
+			persisted := readPersistedValidationReport(t, result.Report)
+			if persisted.Status != "failed" || !strings.Contains(persisted.Detail, "provider lock") {
+				t.Fatalf("package lock failure was not preserved: %+v", persisted)
+			}
+		})
+	}
+}
+
 func TestValidationReportPersistsProviderFailure(t *testing.T) {
 	project := writeReportProject(t)
 	diagnostic := `{"severity":"error","summary":"Failed to load plugin schemas","detail":"Plugin did not respond","range":{"filename":"main.tf","start":{"line":3,"column":1}},"address":"hcs_vpc.example"}`

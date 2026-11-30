@@ -1,17 +1,20 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
 )
 
+var errPackageProviderLock = errors.New("package provider lock")
+
 func readProviderLock(root string) ([]byte, error) {
 	path := filepath.Join(root, "manifests", "provider-lock.hcl")
 	data, err := os.ReadFile(path)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("%w: %v", errPackageProviderLock, err)
 	}
 	text := string(data)
 	for _, required := range []string{
@@ -22,7 +25,7 @@ func readProviderLock(root string) ([]byte, error) {
 		`"h1:yaFAI8Dd1RpRRJtqr8WkFFXy9EWH6fuZ+fvrKi6joRE="`,
 	} {
 		if !strings.Contains(text, required) {
-			return nil, fmt.Errorf("provider lock is missing %q", required)
+			return nil, fmt.Errorf("%w: provider lock is missing %q", errPackageProviderLock, required)
 		}
 	}
 	return data, nil
