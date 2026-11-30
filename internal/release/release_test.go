@@ -607,7 +607,7 @@ func TestRepositoryThirdPartyEvidenceCoversBothBundledRuntimes(t *testing.T) {
 	}
 }
 
-func TestReleaseAcceptanceDocumentsRecordM4iEvidence(t *testing.T) {
+func TestReleaseAcceptanceDocumentsRecordFinalCandidateEvidence(t *testing.T) {
 	root := filepath.Join("..", "..")
 	documents := []struct {
 		path     string
@@ -616,31 +616,44 @@ func TestReleaseAcceptanceDocumentsRecordM4iEvidence(t *testing.T) {
 		{
 			path: "README.md",
 			required: []string{
-				"0.1.0-m4i",
-				"9871639283b96f2b5b89c8a191ea3c2e57d8d9df78f44a3a0949e3aaa9695bb1",
-				"b17f51cd63203b1d2708b7e30057f8c03e4e8d161c18e705e87081e6fe762d58",
-				"feb08cd5156b78ade8943fd759260288079b9db6ce02a28c03b77e84dbcbcda5",
-				"415 个条目",
-				"312 个",
+				"0.1.0-m4j",
+				"9846f49111d540dc7ec73edb1a0857586c46735300f360b591a6e43e31425f5e",
+				"1a901599e89cb1f827006bee6b38463aff358a0d5d68cf806b95129a7fdd2a24",
+				"17f00f24e019b876d905c0465d8b5b09e548167beb16d3d92883e7497c485920",
+				"416 个条目",
+				"415 个载荷文件",
+				"388 个许可证或声明文件",
+				"文本与 Mermaid 架构图",
+				"早期 m4f Agent 验收",
 			},
 		},
 		{
 			path: "reports/release-candidate.md",
 			required: []string{
-				"0.1.0-m4i",
-				"415 个条目",
-				"414 个载荷文件",
+				"0.1.0-m4j",
+				"9846f49111d540dc7ec73edb1a0857586c46735300f360b591a6e43e31425f5e",
+				"1a901599e89cb1f827006bee6b38463aff358a0d5d68cf806b95129a7fdd2a24",
+				"17f00f24e019b876d905c0465d8b5b09e548167beb16d3d92883e7497c485920",
+				"416 个条目",
+				"415 个载荷文件",
 				"312 个 SPDX 软件包",
 				"332 条依赖关系",
 				"388 个许可证或声明文件",
+				"文本与 Mermaid 架构图",
+				"两轮可修复",
+				"三轮持续失败",
+				"network_interfaces=1 external_routes=0",
+				"早期 m4f Agent 验收",
 				"项目许可证",
 			},
 		},
 		{
 			path: "reports/linux-runtime-acceptance.md",
 			required: []string{
-				"0.1.0-m4i",
-				"415 个条目",
+				"0.1.0-m4j",
+				"17f00f24e019b876d905c0465d8b5b09e548167beb16d3d92883e7497c485920",
+				"416 个条目",
+				"415 个载荷文件",
 				"network_interfaces=1 external_routes=0",
 				"PATH=/nonexistent",
 			},

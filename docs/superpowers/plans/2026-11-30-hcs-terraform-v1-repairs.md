@@ -28,7 +28,7 @@
 
 ## 新候选包验收
 
-- [ ] **7 · P1–P2 修复全部合入后，复验同一候选包。** 从干净提交使用新版本号构建，保留 m4i 作为历史基线。按实际归档和 sidecar 检查 SHA256、载荷清单、双平台锁、许可证引用和重复构建结果。更新 `internal/release/release_test.go` 中固定匹配 m4i 文案的检查，使新候选记录可按对应制品验证。Windows 宿主允许本机回环，WSL 仅开放回环并移除系统工具搜索路径，两端从最终包运行默认入口、目录查询、生成和 mock plan。
+- [x] **7 · P1–P2 修复全部合入后，复验同一候选包。** 从干净提交使用新版本号构建，保留 m4i 作为历史基线。按实际归档和 sidecar 检查 SHA256、载荷清单、双平台锁、许可证引用和重复构建结果。更新 `internal/release/release_test.go` 中固定匹配 m4i 文案的检查，使新候选记录可按对应制品验证。Windows 宿主允许本机回环，WSL 仅开放回环并移除系统工具搜索路径，两端从最终包运行默认入口、目录查询、生成和 mock plan。
 
   用最终包的 `SKILL.md` 分别从文本和架构图开始，检查 VPC、子网、安全组与 ECS 的预期连接。覆盖一次可修复失败和一次持续失败，核对每轮都保留原始需求、完整复验，重复诊断或三轮上限时正确交接。保留宿主、候选版本、归档 SHA256、命令、退出码、报告和交付摘要。更新 `reports/release-candidate.md`、`reports/linux-runtime-acceptance.md` 和 README，单列早期 m4f Agent 验收。建议提交 `test: record end-to-end acceptance for the repaired candidate`。
 

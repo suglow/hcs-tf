@@ -103,13 +103,13 @@ go vet ./...
 开发机在项目根目录执行：
 
 ```powershell
-./build/release.ps1 -Version 0.1.0-m4i -OutputDirectory ./dist/releases
+./build/release.ps1 -Version 0.1.0-m4j -OutputDirectory ./dist/releases
 ```
 
 脚本交叉编译两个平台的 `hcs-tf`，再调用 `hcs-release` 分别生成 ZIP 和 SHA256 sidecar。故障诊断时也可在 Windows 开发机显式交叉构建，并让发布工具按宿主平台运行：
 
 ```powershell
-$releaseVersion = '0.1.0-m4i'
+$releaseVersion = '0.1.0-m4j'
 $env:GOOS = 'windows'
 $env:GOARCH = 'amd64'
 go build -ldflags "-X main.Version=$releaseVersion" -o ./dist/windows_amd64/hcs-tf.exe ./cmd/hcs-tf
@@ -123,14 +123,16 @@ go build -o ./dist/hcs-release.exe ./cmd/hcs-release
 
 发布工具会检查 CLI 是目标平台的 AMD64 格式，错配时不会生成归档。每个包只在 `bin/<platform>/` 中放当前平台的 CLI，在 `bundle/bin/<platform>/` 和 Provider 镜像中放当前平台的固定运行时，并包含 `SKILL.md`、spec 参考、示例、198/80 项目录、HCS Provider 2.4.29 源码归档、上游许可证、来源清单、兼容性及许可证报告。`manifests/upstream/` 还携带 Terraform 与 Provider 的官方 SHA256 清单、分离签名、公钥和验签报告。Linux 同时生成 ZIP 和系统 `tar` 可直接解开的 `.tar.gz`，Windows 生成 ZIP。`release.json` 记录包内逐文件 SHA256。归档使用固定时间戳和排序后的条目，同一输入可重复生成相同字节。
 
-2026-11-30 的 M4 候选 `0.1.0-m4i` 由该脚本生成。三个归档各有 415 个条目，`release.json` 分别记录 414 个载荷文件。包内 SPDX 2.3 SBOM 覆盖 312 个软件包、332 条依赖关系和 388 个许可证或声明文件，同时附带完整许可证原文、再分发声明及 Go 源码来源。Windows ZIP 解压后通过 `version`、允许本机回环的 `doctor`、安全组＋ECS 示例生成和 1/1 mock plan。Linux `.tar.gz` 仅使用 WSL2 Ubuntu 26.04 来宾自带的 `tar` 解开，与同版本 ZIP 的 415 个条目逐文件一致，并在仅启用回环且 `PATH=/nonexistent` 的网络命名空间中通过 `version`、目录查询、`doctor`、生成 7 个资源、5 个引用和 1/1 mock plan。两套官方 SHA256 清单分别由 HashiCorp 与 HCS 发布密钥完成 GPG 验签，签名证据随两个平台的包分发。
+2026-11-30 的最终本地候选 `0.1.0-m4j` 由该脚本从提交 `b8ff57b` 生成。三个归档各有 416 个条目，`release.json` 分别记录 415 个载荷文件。包内 SPDX 2.3 SBOM 覆盖 312 个软件包、332 条依赖关系和 388 个许可证或声明文件，三条 `license-file` 路径均在各自归档内唯一解析。跨平台 Provider 锁包含 Windows 与 Linux 两个 `h1` 校验值。两次独立构建的三个归档逐字节一致。
+
+Windows ZIP 解压后通过 `version`、允许本机回环的 `doctor`、目录查询和 1/1 mock plan。包内 `SKILL.md` 分别从文本与 Mermaid 架构图生成 VPC、子网、安全组和 ECS 工程，两次完整验证均通过。可修复场景在第 2 轮通过，持续失败场景在第 3 轮以相同关联诊断交接。Linux `.tar.gz` 仅使用 WSL2 Ubuntu 26.04 来宾自带的 `tar` 解开，与同版本 ZIP 的 416 个条目逐文件一致，并在仅启用回环且 `PATH=/nonexistent` 的网络命名空间中通过 `version`、目录查询、`doctor`、生成 7 个资源、5 个引用和 1/1 mock plan。两套官方 SHA256 清单分别由 HashiCorp 与 HCS 发布密钥完成 GPG 验签，签名证据随两个平台的包分发。
 
 | 最终候选归档 | SHA256 |
 | --- | --- |
-| Windows AMD64 ZIP | `9871639283b96f2b5b89c8a191ea3c2e57d8d9df78f44a3a0949e3aaa9695bb1` |
-| Linux AMD64 ZIP | `b17f51cd63203b1d2708b7e30057f8c03e4e8d161c18e705e87081e6fe762d58` |
-| Linux AMD64 tar.gz | `feb08cd5156b78ade8943fd759260288079b9db6ce02a28c03b77e84dbcbcda5` |
+| Windows AMD64 ZIP | `9846f49111d540dc7ec73edb1a0857586c46735300f360b591a6e43e31425f5e` |
+| Linux AMD64 ZIP | `1a901599e89cb1f827006bee6b38463aff358a0d5d68cf806b95129a7fdd2a24` |
+| Linux AMD64 tar.gz | `17f00f24e019b876d905c0465d8b5b09e548167beb16d3d92883e7497c485920` |
 
-发布前仍需完成全新独立 Windows 主机和非 WSL Linux 主机验收，为 `hcs-tf` 选择并加入项目许可证，对第三方自动盘点做最终法律审查，并使用获准真实 HCS 租户完成 apply/destroy。实测摘要见 [发布候选报告](reports/release-candidate.md)、[Linux 运行时验收](reports/linux-runtime-acceptance.md) 和包内 `reports/upstream-signatures.md`。
+发布前仍需完成全新独立 Windows 主机和非 WSL Linux 主机验收，为 `hcs-tf` 选择并加入项目许可证，对第三方自动盘点做最终法律审查，并使用获准真实 HCS 租户完成 apply/destroy。`0.1.0-m4i` 保留为修复前历史基线。早期 m4f Agent 验收只使用当时的包内 Skill 和工具完成 VPC＋子网路径，结果单列在发布候选报告中，不计入 m4j 的双输入验收。实测摘要见 [发布候选报告](reports/release-candidate.md)、[Linux 运行时验收](reports/linux-runtime-acceptance.md) 和包内 `reports/upstream-signatures.md`。
 
 [开发计划](docs/superpowers/plans/2026-11-30-hcs-terraform-v1.md) · [M0 兼容性实测](m0-poc/reports/compatibility-report.md)

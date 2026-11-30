@@ -1,61 +1,100 @@
-# HCS Terraform 发布候选 `0.1.0-m4i`
+# HCS Terraform 发布候选 `0.1.0-m4j`
 
-日期为 2026 年 11 月 30 日。候选包由 `build/release.ps1` 从同一源码、固定 Terraform 1.17.1 和 HCS Provider 2.4.29 输入生成。
+验收日期为 2026 年 11 月 30 日。候选包由 `build/release.ps1` 从干净提交 `b8ff57b` 生成，构建工具为 Go 1.27.4，运行输入固定为 Terraform 1.17.1、HCS Provider 2.4.29 和本地 Provider 镜像。
+
+## 归档
 
 | 平台与格式 | bytes | SHA256 |
 | --- | ---: | --- |
-| Windows AMD64 ZIP | 61390598 | `9871639283b96f2b5b89c8a191ea3c2e57d8d9df78f44a3a0949e3aaa9695bb1` |
-| Linux AMD64 ZIP | 60007776 | `b17f51cd63203b1d2708b7e30057f8c03e4e8d161c18e705e87081e6fe762d58` |
-| Linux AMD64 tar.gz | 57078137 | `feb08cd5156b78ade8943fd759260288079b9db6ce02a28c03b77e84dbcbcda5` |
+| Windows AMD64 ZIP | 61427863 | `9846f49111d540dc7ec73edb1a0857586c46735300f360b591a6e43e31425f5e` |
+| Linux AMD64 ZIP | 60046313 | `1a901599e89cb1f827006bee6b38463aff358a0d5d68cf806b95129a7fdd2a24` |
+| Linux AMD64 tar.gz | 57111591 | `17f00f24e019b876d905c0465d8b5b09e548167beb16d3d92883e7497c485920` |
 
-sidecar 文件分别为：
+对应 sidecar 文件为：
 
 ```text
-hcs-terraform_0.1.0-m4i_windows_amd64.zip.sha256
-hcs-terraform_0.1.0-m4i_linux_amd64.zip.sha256
-hcs-terraform_0.1.0-m4i_linux_amd64.tar.gz.sha256
+hcs-terraform_0.1.0-m4j_windows_amd64.zip.sha256
+hcs-terraform_0.1.0-m4j_linux_amd64.zip.sha256
+hcs-terraform_0.1.0-m4j_linux_amd64.tar.gz.sha256
 ```
+
+三个 sidecar 均与文件实算 SHA256 一致。两个独立输出目录重复构建后，Windows ZIP、Linux ZIP 和 Linux tar.gz 的字节与 SHA256 均完全一致。
 
 ## 包内容
 
-Windows ZIP、Linux ZIP 和 Linux tar.gz 均包含当前平台的 `hcs-tf` 和 Terraform 二进制、当前平台的 HCS Provider ZIP、固定版本 Provider 源码归档、完整 Provider Schema 目录、Skill 指令及 spec v1 参考、两个可运行示例、来源清单、运行摘要、Terraform/Provider/SDK 许可证和报告。`manifests/upstream/` 携带 Terraform 与 Provider 官方 SHA256 清单、分离签名、公钥和签名核对报告。
+Windows ZIP、Linux ZIP 和 Linux tar.gz 均包含当前平台的 `hcs-tf` 和 Terraform 二进制、当前平台的 HCS Provider ZIP、固定版本 Provider 源码归档、完整 Provider Schema 目录、Skill 指令及 spec v1 参考、示例、来源清单、运行摘要、许可证和验证报告。
 
-包内第三方证据包含 SPDX 2.3 SBOM、人工可读的 `THIRD_PARTY_NOTICES.md`、许可证/NOTICE/PATENTS 原文和 `UPSTREAM_SOURCES.md`。SBOM 记录 312 个 SPDX 软件包、332 条依赖关系和 388 个许可证或声明文件。平台模块覆盖如下。
+每个归档有 416 个条目，包内 `release.json` 记录 415 个载荷文件。`manifests/provider-lock.hcl` 包含 Windows 和 Linux 两个平台校验值，SHA256 为 `05cf691893583bc1333d7a914c2efc96ad3dbc5b3e07bb47f6d5e071275c5768`。Provider 初始化复用锁中的 `huaweicloud/hcs v2.4.29`，未访问外部 Registry。
 
-| 二进制 | Linux 模块 | Windows 模块 |
-| --- | ---: | ---: |
-| Terraform 1.17.1 | 258 | 258 |
-| HCS Provider 2.4.29 | 59 | 58 |
-| `hcs-tf` CLI | 7 | 7 |
+第三方证据包含 SPDX 2.3 SBOM、`THIRD_PARTY_NOTICES.md`、许可证/NOTICE/PATENTS 原文和 `UPSTREAM_SOURCES.md`。SBOM 记录 312 个 SPDX 软件包、332 条依赖关系和 388 个许可证或声明文件。三归档内 388 条 `license-file` 引用均唯一解析，解包文件与 `m0-poc` 审计来源逐字节一致。
 
-每个归档有 415 个条目，包内 `release.json` 记录 414 个载荷文件摘要。`hcs-tf` 原始源码的项目许可证仍标记为 `NOASSERTION`，发行方必须在对外发布前选择并加入项目许可证。
+`hcs-tf` 原始源码的项目许可证仍为 `NOASSERTION`。发行方必须在对外发布前选择并加入项目许可证，并完成第三方许可证的最终法律审查。
 
-组装器的单元测试覆盖必需文件、目标平台隔离、CLI 可执行权限、CLI 目标平台与 AMD64 格式校验、清单内容和归档字节可复现性。实测脚本可从工作区以外的当前目录运行，并创建两个平台的候选包。
+## 归档与运行时检查
 
-## 已验证
+- Windows 宿主为 `WIN11VM`，Windows 10 Pro 26H2，build 26300.9974，AMD64。候选包逐文件设为只读后从包外目录执行，包内 416 个文件的内容和大小在验收前后完全一致。
+- Windows 包内 CLI 报告 `cli_version=0.1.0-m4j`、`platform=windows_amd64`、Terraform 1.17.1 和 HCS Provider 2.4.29。
+- Windows 的 `doctor` 通过 Schema 阶段，`catalog show` 可读取 VPC、子网、安全组、安全组规则和 ECS 的完整 Schema 与源码位置。
+- Linux tar.gz 仅使用 WSL2 Ubuntu 26.04.1 LTS 来宾自带的 `tar` 解开。Linux ZIP 与 tar.gz 均有 416 个条目，逐文件比较一致，包内 CLI 和 Terraform 保持可执行权限。
+- Linux 端在 `PATH=/nonexistent`、独立 `HOME`、只启用回环接口的网络命名空间中完成 `version`、目录查询、`doctor`、生成和 mock plan。环境输出为 `network_interfaces=1 external_routes=0`。
+- 最终 Windows、Linux ZIP 和 Linux tar.gz 均通过归档内 SBOM 检查，结果为 388/388。
 
-- 三个最终归档的 sidecar SHA256 均与实际文件一致。
-- Windows 解压目录中的包内 CLI 报告 `cli_version=0.1.0-m4i`，其 Terraform、Provider 和平台字段与发布清单一致。
-- Windows 包内 CLI 通过 `doctor`，读取固定 Provider Schema。
-- 同一目录使用包内 Terraform 和本地 Provider 镜像生成并验证安全组＋ECS 示例，结果为 1/1 mock plan 通过。
-- Linux CLI、Terraform 和 Provider 均为 AMD64，ZIP 与 tar.gz 中两个可执行文件均保留 `0755` 权限。
-- Linux 包不含 Windows 运行时，运行摘要只列出当前平台的 Terraform 和 Provider。
-- 最终 Linux tar.gz 仅使用 WSL2 Ubuntu 26.04 自带的 `tar` 解开，解包后与同版本 ZIP 的 415 个条目逐文件一致，运行摘要中的 Terraform 和 Provider 镜像哈希均通过校验。
-- 最终 Linux tar.gz 已在 WSL2 Ubuntu 26.04 AMD64 来宾中通过 `version`、目录查询、`doctor`、安全组＋ECS 生成和 mock validation。生成结果为 7 个资源、5 个引用和 3 个变量，验证结果为 1/1 通过。
-- 最终隔离运行只看到 1 个网络接口、0 条外部路由，并设置 `PATH=/nonexistent` 和独立 `HOME`。包内 CLI 仍完成离线初始化、静态验证和 mock test，未依赖系统 Python、Go、Docker、Terraform、`unzip` 或在线下载。
-- Terraform 1.17.1 的官方 SHA256 清单由 HashiCorp 公钥签名子密钥 `374EC75B485913604A831CC7C820C6D5CD27AB87` 验签，GPG 返回 `GOODSIG` 与 `VALIDSIG`。
-- HCS Provider 2.4.29 的官方 SHA256 清单由 Terraform Registry 公布的发布密钥 `F525CEF54637C06794CC5C674FFE1736199213B8` 验签，GPG 返回 `GOODSIG` 与 `VALIDSIG`。
-- 四个官方 Terraform/Provider AMD64 归档均匹配签名后的 SHA256 清单。包内 Terraform 与官方 ZIP 的对应条目逐字节一致，包内 Provider ZIP 与签名清单直接一致。
-- 两次验签使用最终 ZIP 内附公钥和签名再次复跑。隔离密钥环没有本地 Web of Trust，GPG 因此显示 `TRUST_UNDEFINED`，信任锚为官方 HTTPS 公钥来源和 Terraform Registry 固定版本元数据。
-- 归档组装测试确认相同输入产生相同 ZIP 和 tar.gz SHA256。两次独立构建的全部 ZIP 和 tar.gz 摘要一致，最终 tar.gz 为 `feb08cd5156b78ade8943fd759260288079b9db6ce02a28c03b77e84dbcbcda5`。
-- 完整 Go 回归通过，覆盖额外安全组成员必须失败、合法 set 嵌套块可验证、map 内引用可检测错误关联，以及 Skill 参考示例生成 VPC→子网→ECS 工程后通过 1/1 mock plan。
-- 无历史上下文的目标 Agent 仅按最终 Windows ZIP 的 `SKILL.md` 和包内工具完成 `version`、`doctor`、目录查询、VPC＋子网生成与 mock 验证。生成结果为 2 个资源、1 个引用，运行结果为 1/1 通过，且未修改包或跟踪工作区。禁用本机回环时 `doctor` 正确返回 2，允许回环后通过。
+## 命令与退出码
+
+以下命令均从包外工作目录执行，`CLI` 分别指向最终 Windows 包或 Linux tar.gz 中的 `bin/<platform>/hcs-tf`。所有成功路径均省略 `--bundle`，由可执行文件位置发现只读包根。
+
+| 用途 | 命令模式 | 退出码 |
+| --- | --- | ---: |
+| 版本 | `CLI version --json` | 0 |
+| 目录 | `CLI catalog show <type> --json` | 0 |
+| 运行环境 | `CLI doctor --json` | 0 |
+| 文本生成 | `CLI generate --spec spec-text.json --out project-text --json` | 0 |
+| 文本验证 | `CLI validate --project project-text --out runs-text --json` | 0 |
+| 架构图生成 | `CLI generate --spec spec-architecture.json --out project-diagram --json` | 0 |
+| 架构图验证 | `CLI validate --project project-diagram --out runs-diagram --json` | 0 |
+| 可修复第一轮 | `CLI validate --project repair-fixable/project-r1 --out repair-fixable/runs-r1 --json` | 1 |
+| 可修复第二轮 | `CLI validate --project repair-fixable/project-r2 --out repair-fixable/runs-r2 --json` | 0 |
+| 持续失败三轮 | `CLI validate --project repair-persistent/round-N/project --out repair-persistent/round-N/runs --json`，N 为 1 至 3 | 1，1，1 |
+| 只读包复验 | `CLI generate ...` 后执行 `CLI validate ...` | 0 |
+
+退出码 1 的每次运行都保留了 `report.json`、各阶段 stdout/stderr、失败文件和断言。Windows 文本与架构图报告、只读包报告、所有修复轮次报告以及 Linux 报告均保留在本机验收目录中。
+
+## 文本与 Mermaid 架构图验收
+
+Windows 包内 `SKILL.md` 分别从纯文本需求和 Mermaid 架构图形成 spec。两种输入均覆盖 VPC、子网、安全组与 ECS，镜像、规格和可用区保留为显式变量，租户已有安全组 ID 也保留为变量。
+
+| 输入 | 资源 | 引用 | 变量 | `validate` 退出码 | 结果 |
+| --- | ---: | ---: | ---: | ---: | --- |
+| 文本需求 | 5 | 5 | 4 | 0 | 1/1 mock plan 通过 |
+| Mermaid 架构图 | 6 | 5 | 3 | 0 | 1/1 mock plan 通过 |
+
+文本路径的验证报告 run ID 为 `87831535e352d3bfb9a942ef4c5593d5`。架构图路径的 run ID 为 `e726e865209baada2c73c765f87440c2`。随后从只读包重跑默认入口、目录查询、`doctor`、生成和验证，run ID 为 `9adf2f0fd3c2538e225e226c6aa65aca`，结果仍为 1/1。
+
+验收命令均直接使用包内 `bin/windows_amd64/hcs-tf.exe`，省略 `--bundle`，并从包外工作目录运行。原始输出、生成工程、各阶段文件和持久化报告保存在本机 `dist/m4j-acceptance-win/`，该目录按仓库约定不提交。
+
+## 修复轮次
+
+可修复场景保留架构图中的完整预期断言，第一轮 spec 遗漏 ECS 的 `admin.id` 安全组引用。`validate` 在 `test` 阶段返回 1，诊断指出集合必须恰好包含 2 个成员。第二轮只向源 spec 增加该引用并生成新目录，完整验证返回 0，结果为 1/1。
+
+持续失败场景保留原始文本需求与预期断言，三轮 spec 均遗漏租户运维安全组的 `$var` 引用，只修改不相关的说明字段。每轮均先重新生成再运行完整验证，三次都在 `workspace`、`preflight`、`integrity`、`fmt`、`init` 和 `validate` 通过后于 `test` 阶段返回 1。诊断均为 `hcs_ecs_compute_instance.app_01.security_group_ids must contain exactly 2 requested element(s).`，因此第三轮后按上限交接，没有继续重复。
+
+该结果验证了 Skill 描述的两轮可修复和三轮持续失败流程。轮次摘要、spec 摘要、验证报告路径和交接内容保存在本机 `dist/m4j-acceptance-win/repair-fixable/handoff.json` 与 `dist/m4j-acceptance-win/repair-persistent/handoff.json`。
+
+## 早期 m4f Agent 验收
+
+早期 m4f Agent 验收保留为历史记录。无历史上下文的目标 Agent 只按当时 Windows ZIP 内的 `SKILL.md` 和包内工具完成 `version`、`doctor`、目录查询、VPC＋子网生成与 mock 验证。生成结果为 2 个资源、1 个引用，验证结果为 1/1，且未修改包或跟踪工作区。禁用本机回环时 `doctor` 正确返回 2，允许回环后通过。
+
+该历史结果不计入 m4j 的文本与架构图双输入验收。
+
+## `0.1.0-m4i` 历史基线
+
+`0.1.0-m4i` 保留为修复前基线。三个历史归档各有 415 个条目和 414 个载荷文件，SBOM 中的 388 条 `license-file` 定位仍带 `m0-poc/` 源码树前缀，归档内解析数为 0。m4j 新增跨平台 Provider 锁和归档内 SBOM 校验后，总条目增至 416，载荷文件增至 415。
 
 ## 尚待发布验收
 
-- 在全新 Windows AMD64 主机离线解压并重复同一流程。
-- 在独立物理 Linux AMD64 主机或非 WSL 虚拟机中重复离线验收。本次 WSL2 Ubuntu AMD64 验收见 [Linux 运行时验收](linux-runtime-acceptance.md)。
-- 为 `hcs-tf` 选择并加入项目许可证。当前第三方自动盘点和原文证据已经形成，仍需发行方完成正式法律审查，尤其核对 Terraform BUSL 生产使用条件和 MPL 义务。
-- 使用获准的真实 HCS 租户完成权限、配额、镜像、规格、网络策略及 apply/destroy 验收。
+- 在全新独立 Windows AMD64 主机离线解压并重复同一流程。
+- 在独立物理 Linux AMD64 主机或非 WSL 虚拟机中重复离线验收。
+- 选择并加入项目许可证，完成第三方自动盘点和发行义务的正式法律审查。
+- 使用获准的真实 HCS 租户完成权限、配额、镜像、规格、网络策略以及 apply/destroy 验收。
 
-这些候选包用于回归和评审，不能替代生产授权、租户配额、镜像与规格可用性、网络策略或真实 apply 的验收。
+本地 mock plan 不证明租户权限、配额、镜像与规格可用性、网络策略或真实 apply 行为。Linux 运行时细节见 [Linux AMD64 运行时验收](linux-runtime-acceptance.md)。
