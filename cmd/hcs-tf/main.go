@@ -12,18 +12,22 @@ import (
 )
 
 type report struct {
-	SchemaVersion int    `json:"schema_version"`
-	Status        string `json:"status"`
-	Stage         string `json:"stage"`
-	Detail        string `json:"detail,omitempty"`
+	Report        string            `json:"report,omitempty"`
+	Expected      int               `json:"expected,omitempty"`
+	Passed        int               `json:"passed"`
+	Diagnostics   []json.RawMessage `json:"diagnostics,omitempty"`
+	SchemaVersion int               `json:"schema_version"`
+	Status        string            `json:"status"`
+	Stage         string            `json:"stage"`
+	Detail        string            `json:"detail,omitempty"`
 }
 
 func main() { os.Exit(run(os.Args[1:], os.Stdout)) }
 func run(args []string, out io.Writer) int {
 	result := report{SchemaVersion: 1, Status: "failed", Stage: "usage"}
 	defer func() { json.NewEncoder(out).Encode(result) }()
-	if len(args) == 0 || args[0] != "doctor" {
-		result.Detail = "expected doctor"
+	if len(args) == 0 || (args[0] != "doctor" && args[0] != "validate") {
+		result.Detail = "expected doctor or validate"
 		return 2
 	}
 	exe, err := os.Executable()
@@ -35,9 +39,21 @@ func run(args []string, out io.Writer) int {
 	flags.SetOutput(io.Discard)
 	root := flags.String("bundle", filepath.Dir(exe), "package directory containing bundle and manifests")
 	flags.Bool("json", true, "emit JSON")
+	var project, output string
+	if args[0] == "validate" {
+		flags.StringVar(&project, "project", "", "input module")
+		flags.StringVar(&output, "out", "", "parent for per-run reports (default: system temp)")
+	}
 	if err := flags.Parse(args[1:]); err != nil || flags.NArg() != 0 {
 		result.Detail = "invalid command arguments"
 		return 2
+	}
+	if args[0] == "validate" {
+		if project == "" {
+			result.Detail = "--project is required"
+			return 2
+		}
+		return validateProject(*root, project, output, &result)
 	}
 	result.Stage = "integrity"
 	rt, err := loadRuntime(*root)

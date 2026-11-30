@@ -1,0 +1,72 @@
+package main
+
+import (
+	"bytes"
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+func TestValidateActualProjects(t *testing.T) {
+	root := os.Getenv("HCS_TF_TEST_PACKAGE")
+	if root == "" {
+		t.Skip("set HCS_TF_TEST_PACKAGE to run Terraform")
+	}
+	for _, tc := range []struct {
+		name, fixture, before, after, stage string
+		code                                int
+	}{
+		{"vpc", "vpc", "", "", "test", 0}, {"subnet", "subnet", "", "", "test", 0},
+		{"bad attribute", "vpc", "name =", "namo =", "validate", 1},
+		{"failed assertion", "vpc", "m0-vpc", "other-vpc", "test", 1},
+		{"implicit apply", "vpc", "command = plan", "", "preflight", 1},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			src := t.TempDir()
+			for _, name := range []string{"main.tf", "mock.tftest.hcl"} {
+				data, err := os.ReadFile(filepath.Join(root, "fixtures", tc.fixture, name))
+				if err != nil {
+					t.Fatal(err)
+				}
+				if tc.before != "" && (name == "main.tf" || tc.stage == "preflight") {
+					data = []byte(strings.ReplaceAll(string(data), tc.before, tc.after))
+				}
+				if err = os.WriteFile(filepath.Join(src, name), data, 0600); err != nil {
+					t.Fatal(err)
+				}
+			}
+			var out bytes.Buffer
+			code := run([]string{"validate", "--bundle", root, "--project", src, "--out", t.TempDir(), "--json"}, &out)
+			var r struct {
+				Stage, Report string
+				Passed        int
+				Diagnostics   []struct {
+					Range struct {
+						Filename string
+						Start    struct{ Line int }
+					}
+				}
+			}
+			if err := json.Unmarshal(out.Bytes(), &r); err != nil {
+				t.Fatal(err)
+			}
+			if code != tc.code || r.Stage != tc.stage {
+				t.Fatalf("exit %d %s", code, out.String())
+			}
+			if code == 0 && r.Passed != 1 {
+				t.Fatal(out.String())
+			}
+			if tc.stage == "validate" && (len(r.Diagnostics) == 0 || r.Diagnostics[0].Range.Filename != "main.tf" || r.Diagnostics[0].Range.Start.Line == 0) {
+				t.Fatal(out.String())
+			}
+			if _, err := os.Stat(r.Report); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := os.Stat(filepath.Join(src, ".terraform")); !os.IsNotExist(err) {
+				t.Fatal("input was modified")
+			}
+		})
+	}
+}
