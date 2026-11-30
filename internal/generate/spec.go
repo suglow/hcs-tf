@@ -49,9 +49,10 @@ type Resource struct {
 }
 
 type attributeSchema struct {
-	Required bool `json:"required"`
-	Optional bool `json:"optional"`
-	Computed bool `json:"computed"`
+	Required bool            `json:"required"`
+	Optional bool            `json:"optional"`
+	Computed bool            `json:"computed"`
+	Type     json.RawMessage `json:"type"`
 }
 
 type blockSchema struct {
@@ -84,6 +85,14 @@ const (
 	assertionCountOnly
 )
 
+type valueCollectionKind int
+
+const (
+	collectionNone valueCollectionKind = iota
+	collectionList
+	collectionSet
+)
+
 type assertion struct {
 	resource        Resource
 	path            []pathPart
@@ -92,6 +101,8 @@ type assertion struct {
 	variable        string
 	literal         any
 	collection      bool
+	collectionKind  valueCollectionKind
+	wholeCollection bool
 	collectionCount int
 }
 
@@ -186,7 +197,15 @@ func resolve(spec Spec, c catalog.Catalog) (resolvedSpec, error) {
 		if err := validateArguments(prefix, resource.Arguments, schema.Block.Attributes); err != nil {
 			problems = append(problems, err)
 		}
-		refs, err := collectAttributeAssertions(resource, []pathPart{{name: resource.Type}, {name: resource.LogicalID}}, resource.Arguments, spec.Variables, resources, result.schemas)
+		refs, err := collectAttributeAssertions(
+			resource,
+			[]pathPart{{name: resource.Type}, {name: resource.LogicalID}},
+			resource.Arguments,
+			schema.Block.Attributes,
+			spec.Variables,
+			resources,
+			result.schemas,
+		)
 		if err != nil {
 			problems = append(problems, fmt.Errorf("%s.arguments: %w", prefix, err))
 		}
@@ -257,7 +276,15 @@ func validateBlocks(prefix string, resource Resource, schemas map[string]blockTy
 				{name: resource.LogicalID},
 				blockPath,
 			}
-			collected, err := collectAttributeAssertions(resource, path, block, variables, resources, resourceSchemas)
+			collected, err := collectAttributeAssertions(
+				resource,
+				path,
+				block,
+				schema.Block.Attributes,
+				variables,
+				resources,
+				resourceSchemas,
+			)
 			if err != nil {
 				problems = append(problems, fmt.Errorf("%s: %w", blockPrefix, err))
 			}
@@ -288,11 +315,27 @@ func validateBlocks(prefix string, resource Resource, schemas map[string]blockTy
 	return errors.Join(problems...)
 }
 
-func collectAttributeAssertions(resource Resource, basePath []pathPart, values map[string]any, variables map[string]Variable, resources map[string]Resource, schemas map[string]resourceSchema) ([]assertion, error) {
+func collectAttributeAssertions(
+	resource Resource,
+	basePath []pathPart,
+	values map[string]any,
+	attributes map[string]attributeSchema,
+	variables map[string]Variable,
+	resources map[string]Resource,
+	schemas map[string]resourceSchema,
+) ([]assertion, error) {
 	var assertions []assertion
 	for _, name := range slices.Sorted(maps.Keys(values)) {
 		path := append(slices.Clone(basePath), pathPart{name: name})
-		collected, err := collectValueAssertions(resource, path, values[name], variables, resources, schemas)
+		collected, err := collectValueAssertions(
+			resource,
+			path,
+			values[name],
+			attributes[name].stringCollectionKind(),
+			variables,
+			resources,
+			schemas,
+		)
 		if err != nil {
 			return nil, fmt.Errorf("%s: %w", name, err)
 		}
@@ -301,12 +344,40 @@ func collectAttributeAssertions(resource Resource, basePath []pathPart, values m
 	return assertions, nil
 }
 
-func collectValueAssertions(resource Resource, path []pathPart, value any, variables map[string]Variable, resources map[string]Resource, schemas map[string]resourceSchema) ([]assertion, error) {
+func collectValueAssertions(
+	resource Resource,
+	path []pathPart,
+	value any,
+	collectionKind valueCollectionKind,
+	variables map[string]Variable,
+	resources map[string]Resource,
+	schemas map[string]resourceSchema,
+) ([]assertion, error) {
 	if name, ok, err := parseVariable(value); err != nil {
 		return nil, err
 	} else if ok {
-		if _, exists := variables[name]; !exists {
+		variable, exists := variables[name]
+		if !exists {
 			return nil, fmt.Errorf("reference to unknown variable %q", name)
+		}
+		if collectionKind != collectionNone && variableCollectionKind(variable) != collectionKind {
+			return nil, fmt.Errorf(
+				"variable %q has type %s but this attribute requires %s",
+				name,
+				variable.Type,
+				collectionKind.name(),
+			)
+		}
+		if collectionKind != collectionNone {
+			return []assertion{{
+				resource:        resource,
+				path:            path,
+				kind:            assertionVariable,
+				variable:        name,
+				collection:      true,
+				collectionKind:  collectionKind,
+				wholeCollection: true,
+			}}, nil
 		}
 		return nil, nil
 	}
@@ -328,7 +399,7 @@ func collectValueAssertions(resource Resource, path []pathPart, value any, varia
 		var assertions []assertion
 		for _, name := range slices.Sorted(maps.Keys(typed)) {
 			childPath := append(slices.Clone(path), pathPart{name: name, mapKey: true})
-			collected, err := collectValueAssertions(resource, childPath, typed[name], variables, resources, schemas)
+			collected, err := collectValueAssertions(resource, childPath, typed[name], collectionNone, variables, resources, schemas)
 			if err != nil {
 				return nil, fmt.Errorf("%s: %w", name, err)
 			}
@@ -336,12 +407,41 @@ func collectValueAssertions(resource Resource, path []pathPart, value any, varia
 		}
 		return assertions, nil
 	case []any:
+		if collectionKind != collectionNone && len(typed) == 1 {
+			if name, ok, err := parseVariable(typed[0]); err != nil {
+				return nil, fmt.Errorf("item 0: %w", err)
+			} else if ok {
+				variable, exists := variables[name]
+				if !exists {
+					return nil, fmt.Errorf("item 0: reference to unknown variable %q", name)
+				}
+				if variableCollectionKind(variable) == collectionKind {
+					return []assertion{{
+						resource:        resource,
+						path:            path,
+						kind:            assertionVariable,
+						variable:        name,
+						collection:      true,
+						collectionKind:  collectionKind,
+						wholeCollection: true,
+					}}, nil
+				}
+				if variableCollectionKind(variable) != collectionNone {
+					return nil, fmt.Errorf(
+						"item 0: variable %q has type %s but collection members require string",
+						name,
+						variable.Type,
+					)
+				}
+			}
+		}
 		if len(typed) == 0 {
 			return []assertion{{
 				resource:        resource,
 				path:            path,
 				kind:            assertionCountOnly,
 				collection:      true,
+				collectionKind:  collectionKind,
 				collectionCount: 0,
 			}}, nil
 		}
@@ -350,8 +450,17 @@ func collectValueAssertions(resource Resource, path []pathPart, value any, varia
 			if name, ok, err := parseVariable(item); err != nil {
 				return nil, fmt.Errorf("item %d: %w", i, err)
 			} else if ok {
-				if _, exists := variables[name]; !exists {
+				variable, exists := variables[name]
+				if !exists {
 					return nil, fmt.Errorf("item %d: reference to unknown variable %q", i, name)
+				}
+				if collectionKind != collectionNone && variableCollectionKind(variable) != collectionNone {
+					return nil, fmt.Errorf(
+						"item %d: variable %q has collection type %s but collection members require string",
+						i,
+						name,
+						variable.Type,
+					)
 				}
 				assertions = append(assertions, assertion{
 					resource:        resource,
@@ -359,6 +468,7 @@ func collectValueAssertions(resource Resource, path []pathPart, value any, varia
 					kind:            assertionVariable,
 					variable:        name,
 					collection:      true,
+					collectionKind:  collectionKind,
 					collectionCount: len(typed),
 				})
 				continue
@@ -375,6 +485,7 @@ func collectValueAssertions(resource Resource, path []pathPart, value any, varia
 					kind:            assertionReference,
 					reference:       ref,
 					collection:      true,
+					collectionKind:  collectionKind,
 					collectionCount: len(typed),
 				})
 				continue
@@ -387,12 +498,13 @@ func collectValueAssertions(resource Resource, path []pathPart, value any, varia
 					kind:            assertionLiteral,
 					literal:         item,
 					collection:      true,
+					collectionKind:  collectionKind,
 					collectionCount: len(typed),
 				})
 				continue
 			}
 			childPath := append(slices.Clone(path), pathPart{index: i, hasIndex: true, indexOnly: true})
-			collected, err := collectValueAssertions(resource, childPath, item, variables, resources, schemas)
+			collected, err := collectValueAssertions(resource, childPath, item, collectionNone, variables, resources, schemas)
 			if err != nil {
 				return nil, fmt.Errorf("item %d: %w", i, err)
 			}
@@ -401,6 +513,54 @@ func collectValueAssertions(resource Resource, path []pathPart, value any, varia
 		return assertions, nil
 	}
 	return nil, nil
+}
+
+func (s attributeSchema) stringCollectionKind() valueCollectionKind {
+	if len(s.Type) == 0 {
+		return collectionNone
+	}
+	var primitive string
+	if json.Unmarshal(s.Type, &primitive) == nil {
+		return collectionNone
+	}
+	var parts []json.RawMessage
+	if json.Unmarshal(s.Type, &parts) != nil || len(parts) != 2 {
+		return collectionNone
+	}
+	var collection, element string
+	if json.Unmarshal(parts[0], &collection) != nil || json.Unmarshal(parts[1], &element) != nil || element != "string" {
+		return collectionNone
+	}
+	switch collection {
+	case "list":
+		return collectionList
+	case "set":
+		return collectionSet
+	default:
+		return collectionNone
+	}
+}
+
+func variableCollectionKind(variable Variable) valueCollectionKind {
+	switch variable.Type {
+	case "list(string)":
+		return collectionList
+	case "set(string)":
+		return collectionSet
+	default:
+		return collectionNone
+	}
+}
+
+func (kind valueCollectionKind) name() string {
+	switch kind {
+	case collectionList:
+		return "list(string)"
+	case collectionSet:
+		return "set(string)"
+	default:
+		return "a scalar value"
+	}
 }
 
 func validateReference(ref reference, resources map[string]Resource, schemas map[string]resourceSchema) []error {

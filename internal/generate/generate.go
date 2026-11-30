@@ -78,7 +78,7 @@ func Generate(c catalog.Catalog, spec Spec, output string, providerLock []byte) 
 		Provider:       catalog.Address,
 		ProviderVer:    catalog.Version,
 		ResourceCount:  len(resolved.Resources),
-		ReferenceCount: len(resolved.assertions),
+		ReferenceCount: countResourceReferences(resolved.assertions),
 		Resources:      make([]string, 0, len(resolved.Resources)),
 		Variables:      slices.Sorted(maps.Keys(resolved.Variables)),
 	}
@@ -130,14 +130,14 @@ func renderMain(spec resolvedSpec) ([]byte, error) {
 	for _, resource := range spec.Resources {
 		block := file.Body().AppendNewBlock("resource", []string{resource.Type, resource.LogicalID})
 		schema := spec.schemas[resource.LogicalID]
-		if err := appendAttributes(block.Body(), resource.Arguments, resources); err != nil {
+		if err := appendAttributes(block.Body(), resource.Arguments, schema.Block.Attributes, resources, spec.Variables); err != nil {
 			return nil, fmt.Errorf("%s: %w", resource.LogicalID, err)
 		}
 		for _, name := range slices.Sorted(maps.Keys(resource.Blocks)) {
 			blockSchema := schema.Block.BlockTypes[name]
 			for _, entry := range resource.Blocks[name] {
 				child := block.Body().AppendNewBlock(name, nil)
-				if err := appendAttributes(child.Body(), entry, resources); err != nil {
+				if err := appendAttributes(child.Body(), entry, blockSchema.Block.Attributes, resources, spec.Variables); err != nil {
 					return nil, fmt.Errorf("%s.%s: %w", resource.LogicalID, name, err)
 				}
 				if len(blockSchema.Block.BlockTypes) != 0 {
@@ -150,9 +150,20 @@ func renderMain(spec resolvedSpec) ([]byte, error) {
 	return hclwrite.Format(file.Bytes()), nil
 }
 
-func appendAttributes(body *hclwrite.Body, values map[string]any, resources map[string]Resource) error {
+func appendAttributes(
+	body *hclwrite.Body,
+	values map[string]any,
+	attributes map[string]attributeSchema,
+	resources map[string]Resource,
+	variables map[string]Variable,
+) error {
 	for _, name := range slices.Sorted(maps.Keys(values)) {
-		tokens, err := expressionTokens(values[name], resources)
+		tokens, err := expressionTokens(
+			values[name],
+			resources,
+			variables,
+			attributes[name].stringCollectionKind(),
+		)
 		if err != nil {
 			return fmt.Errorf("%s: %w", name, err)
 		}
@@ -161,7 +172,12 @@ func appendAttributes(body *hclwrite.Body, values map[string]any, resources map[
 	return nil
 }
 
-func expressionTokens(value any, resources map[string]Resource) (hclwrite.Tokens, error) {
+func expressionTokens(
+	value any,
+	resources map[string]Resource,
+	variables map[string]Variable,
+	collectionKind valueCollectionKind,
+) (hclwrite.Tokens, error) {
 	if ref, ok, err := parseReference(value); err != nil {
 		return nil, err
 	} else if ok {
@@ -197,9 +213,21 @@ func expressionTokens(value any, resources map[string]Resource) (hclwrite.Tokens
 		}
 		return hclwrite.TokensForValue(number), nil
 	case []any:
+		if collectionKind != collectionNone && len(typed) == 1 {
+			if name, ok, err := parseVariable(typed[0]); err != nil {
+				return nil, fmt.Errorf("item 0: %w", err)
+			} else if ok {
+				if variableCollectionKind(variables[name]) == collectionKind {
+					return hclwrite.TokensForTraversal(hcl.Traversal{
+						hcl.TraverseRoot{Name: "var"},
+						hcl.TraverseAttr{Name: name},
+					}), nil
+				}
+			}
+		}
 		items := make([]hclwrite.Tokens, len(typed))
 		for i, item := range typed {
-			tokens, err := expressionTokens(item, resources)
+			tokens, err := expressionTokens(item, resources, variables, collectionNone)
 			if err != nil {
 				return nil, fmt.Errorf("item %d: %w", i, err)
 			}
@@ -209,7 +237,7 @@ func expressionTokens(value any, resources map[string]Resource) (hclwrite.Tokens
 	case map[string]any:
 		items := make([]hclwrite.ObjectAttrTokens, 0, len(typed))
 		for _, name := range slices.Sorted(maps.Keys(typed)) {
-			tokens, err := expressionTokens(typed[name], resources)
+			tokens, err := expressionTokens(typed[name], resources, variables, collectionNone)
 			if err != nil {
 				return nil, fmt.Errorf("%s: %w", name, err)
 			}
@@ -247,10 +275,48 @@ func renderTest(spec resolvedSpec) (string, error) {
 	for index := 0; index < len(spec.assertions); {
 		assertion := spec.assertions[index]
 		expression := renderPath(assertion.path)
+		if assertion.collectionKind != collectionNone {
+			var expected []string
+			seen := map[string]bool{}
+			wholeCollection := false
+			wholeVariable := ""
+			for index < len(spec.assertions) &&
+				spec.assertions[index].collectionKind == assertion.collectionKind &&
+				renderPath(spec.assertions[index].path) == expression {
+				current := spec.assertions[index]
+				if current.wholeCollection {
+					wholeCollection = true
+					wholeVariable = current.variable
+				} else if current.kind != assertionCountOnly {
+					value, err := renderCollectionMember(current)
+					if err != nil {
+						return "", err
+					}
+					if !seen[value] {
+						expected = append(expected, value)
+						seen[value] = true
+					}
+				}
+				index++
+			}
+			expectedExpression := renderCollectionLiteral(assertion.collectionKind, expected)
+			if wholeCollection {
+				expectedExpression = "var." + wholeVariable
+			}
+			condition := expression + " == " + expectedExpression
+			if !wholeCollection && len(expected) == 0 {
+				condition = "length(" + expression + ") == 0"
+			}
+			fmt.Fprintf(&out, "\n  assert {\n    condition     = %s\n    error_message = %s\n  }\n",
+				condition,
+				hclStringLiteral(fmt.Sprintf("%s must equal the requested %s.", expression, assertion.collectionKind.name())),
+			)
+			continue
+		}
 		if !assertion.collection {
-			fmt.Fprintf(&out, "\n  assert {\n    condition     = %s == %q\n    error_message = %q\n  }\n",
-				expression, mockID(assertion.reference.resource),
-				fmt.Sprintf("%s must reference %s.%s.", expression, assertion.reference.resource, assertion.reference.attribute))
+			fmt.Fprintf(&out, "\n  assert {\n    condition     = %s == %s\n    error_message = %s\n  }\n",
+				expression, hclStringLiteral(mockID(assertion.reference.resource)),
+				hclStringLiteral(fmt.Sprintf("%s must reference %s.%s.", expression, assertion.reference.resource, assertion.reference.attribute)))
 			index++
 			continue
 		}
@@ -273,9 +339,9 @@ func renderTest(spec resolvedSpec) (string, error) {
 		for _, id := range expected {
 			conditions = append(conditions, fmt.Sprintf("contains(%s, %s)", expression, id))
 		}
-		fmt.Fprintf(&out, "\n  assert {\n    condition     = %s\n    error_message = %q\n  }\n",
+		fmt.Fprintf(&out, "\n  assert {\n    condition     = %s\n    error_message = %s\n  }\n",
 			strings.Join(conditions, " && "),
-			fmt.Sprintf("%s must contain exactly %d requested element(s).", expression, assertion.collectionCount))
+			hclStringLiteral(fmt.Sprintf("%s must contain exactly %d requested element(s).", expression, assertion.collectionCount)))
 	}
 	out.WriteString("}\n")
 	return out.String(), nil
@@ -284,13 +350,13 @@ func renderTest(spec resolvedSpec) (string, error) {
 func renderCollectionMember(assertion assertion) (string, error) {
 	switch assertion.kind {
 	case assertionReference:
-		return strconv.Quote(mockID(assertion.reference.resource)), nil
+		return hclStringLiteral(mockID(assertion.reference.resource)), nil
 	case assertionVariable:
 		return "var." + assertion.variable, nil
 	case assertionLiteral:
 		switch value := assertion.literal.(type) {
 		case string:
-			return strconv.Quote(value), nil
+			return hclStringLiteral(value), nil
 		case json.Number:
 			return value.String(), nil
 		case bool:
@@ -305,6 +371,32 @@ func renderCollectionMember(assertion assertion) (string, error) {
 	default:
 		return "", fmt.Errorf("unsupported collection assertion kind %d", assertion.kind)
 	}
+}
+
+func renderCollectionLiteral(kind valueCollectionKind, expected []string) string {
+	collection := "[" + strings.Join(expected, ", ") + "]"
+	switch kind {
+	case collectionList:
+		return "tolist(" + collection + ")"
+	case collectionSet:
+		return "toset(" + collection + ")"
+	default:
+		return collection
+	}
+}
+
+func hclStringLiteral(value string) string {
+	return string(hclwrite.TokensForValue(cty.StringVal(value)).Bytes())
+}
+
+func countResourceReferences(assertions []assertion) int {
+	count := 0
+	for _, assertion := range assertions {
+		if assertion.kind == assertionReference {
+			count++
+		}
+	}
+	return count
 }
 
 func renderPath(path []pathPart) string {
@@ -354,12 +446,14 @@ func mockVariableValue(kind, name string) string {
 		return "1"
 	case "bool":
 		return "true"
-	case "list(string)", "set(string)":
-		return "[]"
+	case "list(string)":
+		return "[" + hclStringLiteral("mock-"+name+"-1") + "]"
+	case "set(string)":
+		return "toset([" + hclStringLiteral("mock-"+name+"-1") + "])"
 	case "map(string)":
 		return "{}"
 	default:
-		return fmt.Sprintf("%q", "mock-"+name)
+		return hclStringLiteral("mock-" + name)
 	}
 }
 

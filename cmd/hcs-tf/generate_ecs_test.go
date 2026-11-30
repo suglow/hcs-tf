@@ -164,7 +164,7 @@ func TestGenerateSecurityGroupECSProject(t *testing.T) {
 	for _, pattern := range []string{
 		`(?m)^\s*image_id\s*=\s*"mock-image_id"$`,
 		`hcs_networking_secgroup_rule\.allow_http\.security_group_id == "mock-web-id"`,
-		`contains\(hcs_ecs_compute_instance\.server\.security_group_ids, "mock-web-id"\)`,
+		`hcs_ecs_compute_instance\.server\.security_group_ids == toset\(\["mock-web-id"\]\)`,
 		`hcs_ecs_compute_instance\.server\.network\[0\]\.uuid == "mock-application-id"`,
 	} {
 		if !regexp.MustCompile(pattern).MatchString(string(testData)) {
