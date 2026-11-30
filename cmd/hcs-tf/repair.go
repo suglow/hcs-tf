@@ -41,6 +41,8 @@ type repairRound struct {
 	ConfirmedAssertionSHA string            `json:"confirmed_assertion_sha256"`
 	Project               string            `json:"project"`
 	Generation            generate.Report   `json:"generation"`
+	Report                string            `json:"report"`
+	RunID                 string            `json:"run_id"`
 	Validation            repair.Validation `json:"validation"`
 	DiagnosticFingerprint string            `json:"diagnostic_fingerprint,omitempty"`
 }
@@ -322,6 +324,8 @@ func repairRun(
 		ConfirmedAssertionSHA: session.ConfirmedAssertionSHA256,
 		Project:               project,
 		Generation:            generation,
+		Report:                validationReport.Report,
+		RunID:                 validationReport.RunID,
 		Validation:            validation,
 	}
 	if code != 0 {

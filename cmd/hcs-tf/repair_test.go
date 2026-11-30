@@ -158,6 +158,29 @@ func TestRepairUsesIndependentConfirmedAssertionAndPassesAfterFix(t *testing.T) 
 	if final.Status != repair.StatusPassed || len(final.Rounds) != 2 {
 		t.Fatalf("unexpected handoff: %+v", final)
 	}
+	for _, round := range final.Rounds {
+		if round.Report == "" || round.RunID == "" {
+			t.Fatalf("round %d did not retain its validation report identity: %+v", round.Number, round)
+		}
+		data, err := os.ReadFile(round.Report)
+		if err != nil {
+			t.Fatalf("round %d validation report is not readable: %v", round.Number, err)
+		}
+		var persisted report
+		if err = json.Unmarshal(data, &persisted); err != nil {
+			t.Fatalf("round %d validation report is invalid: %v", round.Number, err)
+		}
+		if persisted.Report != round.Report || persisted.RunID != round.RunID {
+			t.Fatalf(
+				"round %d report identity mismatch: handoff=(%q, %q), persisted=(%q, %q)",
+				round.Number,
+				round.Report,
+				round.RunID,
+				persisted.Report,
+				persisted.RunID,
+			)
+		}
+	}
 }
 
 func TestRepairHandsOffOnSecondRepeatedDiagnosticWithoutMeaningfulChange(t *testing.T) {
