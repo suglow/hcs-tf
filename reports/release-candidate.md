@@ -1,34 +1,35 @@
-# HCS Terraform 发布候选 `0.1.0-m4e`
+# HCS Terraform 发布候选 `0.1.0-m4f`
 
 日期为 2026 年 11 月 30 日。候选包由 `build/release.ps1` 从同一源码、固定 Terraform 1.17.1 和 HCS Provider 2.4.29 输入生成。
 
 | 平台 | ZIP bytes | SHA256 |
 | --- | ---: | --- |
-| Windows AMD64 | 60267116 | `9ae8ae6768031770bb6a51ddb94e43b59376d2706946a398474e89ead91d72ec` |
-| Linux AMD64 | 58870785 | `ec3bc73687d9231b9c2413b12c1920d848f347174ea068c30031b75241d197ec` |
+| Windows AMD64 | 60257034 | `424e1ba4227d6843407e9fe3e4b68b78e1434cee95184caceb3df20a6a1964b5` |
+| Linux AMD64 | 58874149 | `9aae8724969ceee5188c8d3efd26565d2d868a467c67845cfa21b1827a48acef` |
 
 sidecar 文件分别为：
 
 ```text
-hcs-terraform_0.1.0-m4e_windows_amd64.zip.sha256
-hcs-terraform_0.1.0-m4e_linux_amd64.zip.sha256
+hcs-terraform_0.1.0-m4f_windows_amd64.zip.sha256
+hcs-terraform_0.1.0-m4f_linux_amd64.zip.sha256
 ```
 
 ## 包内容
 
 两个 ZIP 各自包含当前平台的 `hcs-tf` 和 Terraform 二进制、当前平台的 HCS Provider ZIP、固定版本 Provider 源码归档、完整 Provider Schema 目录、Skill 指令及 spec v1 参考、两个可运行示例、来源清单、运行摘要、Terraform/Provider/SDK 许可证和报告。包内 `release.json` 记录全部载荷文件摘要。
 
-组装器的单元测试覆盖必需文件、目标平台隔离、CLI 可执行权限、清单内容和归档字节可复现性。实测脚本可从工作区以外的当前目录运行，并创建两个平台的候选包。
+组装器的单元测试覆盖必需文件、目标平台隔离、CLI 可执行权限、CLI 目标平台与 AMD64 格式校验、清单内容和归档字节可复现性。实测脚本可从工作区以外的当前目录运行，并创建两个平台的候选包。
 
 ## 已验证
 
 - Windows ZIP 的 sidecar SHA256 与实际文件一致。
-- Windows 解压目录中的包内 CLI 报告 `cli_version=0.1.0-m4e`，其 Terraform、Provider 和平台字段与发布清单一致。
+- Windows 解压目录中的包内 CLI 报告 `cli_version=0.1.0-m4f`，其 Terraform、Provider 和平台字段与发布清单一致。
 - Windows 包内 CLI 通过 `doctor`，读取固定 Provider Schema。
 - 同一目录使用包内 Terraform 和本地 Provider 镜像生成并验证安全组＋ECS 示例，结果为 1/1 mock plan 通过。
 - Linux CLI、Terraform 和 Provider 均为 AMD64，ZIP 中两个可执行文件保留 `0755` 权限。
 - Linux 包不含 Windows 运行时，运行摘要只列出当前平台的 Terraform 和 Provider。
 - 归档组装测试确认相同输入产生相同 SHA256。
+- 完整 Go 回归通过，覆盖额外安全组成员必须失败、合法 set 嵌套块可验证、map 内引用可检测错误关联，以及 Skill 参考示例生成 VPC→子网→ECS 工程后通过 1/1 mock plan。
 
 ## 尚待发布验收
 

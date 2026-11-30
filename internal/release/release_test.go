@@ -3,6 +3,7 @@ package release
 import (
 	"archive/zip"
 	"crypto/sha256"
+	"encoding/binary"
 	"encoding/hex"
 	"encoding/json"
 	"io"
@@ -17,21 +18,25 @@ func writeReleaseFixture(t *testing.T) string {
 	t.Helper()
 	root := t.TempDir()
 	files := map[string]string{
-		"skill/SKILL.md":                          "# fixture skill\n",
-		"skill/references/spec-v1.md":             "# fixture spec\n",
-		"examples/spec-v1-vpc-subnet.json":        `{"schema_version":1}`,
-		"dist/linux_amd64/hcs-tf":                 "fixture-cli",
-		"m0-poc/bundle/bin/linux_amd64/terraform": "fixture-terraform",
-		"m0-poc/bundle/provider-mirror/registry.terraform.io/huaweicloud/hcs/terraform-provider-hcs_2.4.29_linux_amd64.zip": "fixture-provider",
-		"m0-poc/bundle/provider-source/terraform-provider-hcs-2.4.29.tar.gz":                                                "fixture-source",
-		"m0-poc/bundle/catalog/providers-schema.json":                                                                       "{}",
-		"m0-poc/bundle/licenses/terraform-linux_amd64-LICENSE.txt":                                                          "terraform-license",
-		"m0-poc/bundle/licenses/hcs-LICENSE":                                                                                "provider-license",
-		"m0-poc/bundle/licenses/hcs-sdk-APACHE-LICENSE.txt":                                                                 "sdk-license",
-		"m0-poc/manifests/sources.json":                                                                                     `{"terraform_version":"1.17.1","hcs_provider_version":"2.4.29"}`,
-		"m0-poc/manifests/runtime.sha256":                                                                                   "hash  bin/linux_amd64/terraform\nother  bin/windows_amd64/terraform.exe\nprovider  provider-mirror/registry.terraform.io/huaweicloud/hcs/terraform-provider-hcs_2.4.29_linux_amd64.zip\n",
-		"m0-poc/reports/license-report.md":                                                                                  "# licenses\n",
-		"m0-poc/reports/compatibility-report.md":                                                                            "# compatibility\n",
+		"skill/SKILL.md":                                "# fixture skill\n",
+		"skill/references/spec-v1.md":                   "# fixture spec\n",
+		"examples/spec-v1-vpc-subnet.json":              `{"schema_version":1}`,
+		"dist/linux_amd64/hcs-tf":                       "fixture-cli",
+		"dist/windows_amd64/hcs-tf.exe":                 "fixture-cli",
+		"m0-poc/bundle/bin/linux_amd64/terraform":       "fixture-terraform",
+		"m0-poc/bundle/bin/windows_amd64/terraform.exe": "fixture-terraform",
+		"m0-poc/bundle/provider-mirror/registry.terraform.io/huaweicloud/hcs/terraform-provider-hcs_2.4.29_linux_amd64.zip":   "fixture-provider",
+		"m0-poc/bundle/provider-mirror/registry.terraform.io/huaweicloud/hcs/terraform-provider-hcs_2.4.29_windows_amd64.zip": "fixture-provider",
+		"m0-poc/bundle/provider-source/terraform-provider-hcs-2.4.29.tar.gz":                                                  "fixture-source",
+		"m0-poc/bundle/catalog/providers-schema.json":                                                                         "{}",
+		"m0-poc/bundle/licenses/terraform-linux_amd64-LICENSE.txt":                                                            "terraform-license",
+		"m0-poc/bundle/licenses/terraform-windows_amd64-LICENSE.txt":                                                          "terraform-license",
+		"m0-poc/bundle/licenses/hcs-LICENSE":                                                                                  "provider-license",
+		"m0-poc/bundle/licenses/hcs-sdk-APACHE-LICENSE.txt":                                                                   "sdk-license",
+		"m0-poc/manifests/sources.json":                                                                                       `{"terraform_version":"1.17.1","hcs_provider_version":"2.4.29"}`,
+		"m0-poc/manifests/runtime.sha256":                                                                                     "hash  bin/linux_amd64/terraform\nother  bin/windows_amd64/terraform.exe\nprovider  provider-mirror/registry.terraform.io/huaweicloud/hcs/terraform-provider-hcs_2.4.29_linux_amd64.zip\n",
+		"m0-poc/reports/license-report.md":                                                                                    "# licenses\n",
+		"m0-poc/reports/compatibility-report.md":                                                                              "# compatibility\n",
 	}
 	for name, contents := range files {
 		path := filepath.Join(root, filepath.FromSlash(name))
@@ -42,7 +47,25 @@ func writeReleaseFixture(t *testing.T) string {
 			t.Fatal(err)
 		}
 	}
+	if err := os.WriteFile(
+		filepath.Join(root, "dist", "linux_amd64", "hcs-tf"),
+		minimalELFAMD64(),
+		0600,
+	); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(
+		filepath.Join(root, "dist", "windows_amd64", "hcs-tf.exe"),
+		minimalPEAMD64(),
+		0600,
+	); err != nil {
+		t.Fatal(err)
+	}
 	terraformHash, err := fileSHA256(filepath.Join(root, "m0-poc", "bundle", "bin", "linux_amd64", "terraform"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	windowsTerraformHash, err := fileSHA256(filepath.Join(root, "m0-poc", "bundle", "bin", "windows_amd64", "terraform.exe"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -50,8 +73,14 @@ func writeReleaseFixture(t *testing.T) string {
 	if err != nil {
 		t.Fatal(err)
 	}
+	windowsProviderHash, err := fileSHA256(filepath.Join(root, "m0-poc", "bundle", "provider-mirror", "registry.terraform.io", "huaweicloud", "hcs", "terraform-provider-hcs_2.4.29_windows_amd64.zip"))
+	if err != nil {
+		t.Fatal(err)
+	}
 	runtimeData := terraformHash + "  bin/linux_amd64/terraform\n" +
-		providerHash + "  provider-mirror/registry.terraform.io/huaweicloud/hcs/terraform-provider-hcs_2.4.29_linux_amd64.zip\n"
+		windowsTerraformHash + "  bin/windows_amd64/terraform.exe\n" +
+		providerHash + "  provider-mirror/registry.terraform.io/huaweicloud/hcs/terraform-provider-hcs_2.4.29_linux_amd64.zip\n" +
+		windowsProviderHash + "  provider-mirror/registry.terraform.io/huaweicloud/hcs/terraform-provider-hcs_2.4.29_windows_amd64.zip\n"
 	if err := os.WriteFile(filepath.Join(root, "m0-poc", "manifests", "runtime.sha256"), []byte(runtimeData), 0600); err != nil {
 		t.Fatal(err)
 	}
@@ -193,6 +222,67 @@ func TestBuildRejectsRuntimeChecksumMismatchBeforeOutput(t *testing.T) {
 	if _, statErr := os.Stat(filepath.Join(output, "hcs-terraform_0.1.0-test_linux_amd64.zip")); !os.IsNotExist(statErr) {
 		t.Fatalf("checksum failure left an archive: %v", statErr)
 	}
+}
+
+func TestBuildRejectsCLIForWrongTargetPlatform(t *testing.T) {
+	tests := []struct {
+		name, platform, cliPath string
+		contents                []byte
+		want                    string
+	}{
+		{
+			name:     "Windows CLI in Linux package",
+			platform: "linux_amd64",
+			cliPath:  filepath.Join("dist", "linux_amd64", "hcs-tf"),
+			contents: []byte("MZ"),
+			want:     "Linux AMD64 executable",
+		},
+		{
+			name:     "Linux CLI in Windows package",
+			platform: "windows_amd64",
+			cliPath:  filepath.Join("dist", "windows_amd64", "hcs-tf.exe"),
+			contents: minimalELFAMD64(),
+			want:     "Windows AMD64 executable",
+		},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			workspace := writeReleaseFixture(t)
+			if err := os.WriteFile(filepath.Join(workspace, tc.cliPath), tc.contents, 0600); err != nil {
+				t.Fatal(err)
+			}
+			output := filepath.Join(t.TempDir(), "release")
+			_, err := Build(Options{
+				Workspace: workspace,
+				OutputDir: output,
+				Platform:  tc.platform,
+				Version:   "0.1.0-test",
+			})
+			if err == nil || !strings.Contains(err.Error(), tc.want) {
+				t.Fatalf("expected CLI target error containing %q, got %v", tc.want, err)
+			}
+			if _, statErr := os.Stat(filepath.Join(output, "hcs-terraform_0.1.0-test_"+tc.platform+".zip")); !os.IsNotExist(statErr) {
+				t.Fatalf("CLI target failure left an archive: %v", statErr)
+			}
+		})
+	}
+}
+
+func minimalELFAMD64() []byte {
+	header := make([]byte, 64)
+	copy(header, []byte{0x7f, 'E', 'L', 'F', 2, 1, 1})
+	binary.LittleEndian.PutUint16(header[16:18], 2)
+	binary.LittleEndian.PutUint16(header[18:20], 62)
+	return header
+}
+
+func minimalPEAMD64() []byte {
+	header := make([]byte, 0x48)
+	copy(header, []byte{'M', 'Z'})
+	binary.LittleEndian.PutUint32(header[0x3c:0x40], 0x40)
+	copy(header[0x40:], []byte{'P', 'E', 0, 0})
+	binary.LittleEndian.PutUint16(header[0x44:0x46], 0x8664)
+	return header
 }
 
 func fileSHA256(path string) (string, error) {

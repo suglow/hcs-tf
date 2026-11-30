@@ -92,7 +92,7 @@ go vet ./...
 }
 ```
 
-`$ref` 接受 `{"$ref":"<logical_id>.id"}` 形式并生成 Terraform 引用和 mock 断言，可用于顶层属性、集合元素和嵌套块属性。`variables` 用 `{"$var":"<name>"}` 引用，生成必填 Terraform 变量；当前支持 `string`、`number`、`bool`、`list(string)`、`set(string)` 和 `map(string)`。`blocks` 按 Provider Schema 的 `list`、`set` 或 `single` 嵌套类型生成重复块。
+`$ref` 接受 `{"$ref":"<logical_id>.id"}` 形式并生成 Terraform 引用和 mock 断言，可用于顶层属性、对象或 map 值、集合元素和嵌套块属性。列表或集合断言同时检查成员数量，额外成员会失败；set 嵌套块按 Provider Schema 生成可验证的投影路径。`variables` 用 `{"$var":"<name>"}` 引用，生成必填 Terraform 变量；当前支持 `string`、`number`、`bool`、`list(string)`、`set(string)` 和 `map(string)`。`blocks` 按 Provider Schema 的 `list`、`set` 或 `single` 嵌套类型生成重复块。
 
 生成器拒绝未知资源、未知或只读属性、缺失必填属性、未知或缺失的必填块、超出数量的重复块、重复逻辑 ID、悬空引用和未知变量。每个资源获得独立的 plan 阶段 mock ID。多 VPC、多子网和多安全组场景中的集合或嵌套块错误关联会令测试失败。完整输入见 [VPC＋子网示例](examples/spec-v1-vpc-subnet.json) 和 [安全组＋ECS 示例](examples/spec-v1-secgroup-ecs.json)。
 
@@ -103,20 +103,26 @@ go vet ./...
 开发机在项目根目录执行：
 
 ```powershell
-./build/release.ps1 -Version 0.1.0-m4e -OutputDirectory ./dist/releases
+./build/release.ps1 -Version 0.1.0-m4f -OutputDirectory ./dist/releases
 ```
 
-脚本交叉编译两个平台的 `hcs-tf`，再调用 `hcs-release` 分别生成 ZIP 和 SHA256 sidecar。也可以先构建 CLI，再逐平台组装：
+脚本交叉编译两个平台的 `hcs-tf`，再调用 `hcs-release` 分别生成 ZIP 和 SHA256 sidecar。故障诊断时也可在 Windows 开发机显式交叉构建，并让发布工具按宿主平台运行：
 
 ```powershell
-go build -o ./dist/windows_amd64/hcs-tf.exe ./cmd/hcs-tf
-go build -o ./dist/linux_amd64/hcs-tf ./cmd/hcs-tf
-go run ./cmd/hcs-release --workspace . --out ./dist/releases --platform windows_amd64 --version 0.1.0-m4e --json
-go run ./cmd/hcs-release --workspace . --out ./dist/releases --platform linux_amd64 --version 0.1.0-m4e --json
+$releaseVersion = '0.1.0-m4f'
+$env:GOOS = 'windows'
+$env:GOARCH = 'amd64'
+go build -ldflags "-X main.Version=$releaseVersion" -o ./dist/windows_amd64/hcs-tf.exe ./cmd/hcs-tf
+$env:GOOS = 'linux'
+go build -ldflags "-X main.Version=$releaseVersion" -o ./dist/linux_amd64/hcs-tf ./cmd/hcs-tf
+$env:GOOS = 'windows'
+go build -o ./dist/hcs-release.exe ./cmd/hcs-release
+./dist/hcs-release.exe --workspace . --out ./dist/releases --platform windows_amd64 --version $releaseVersion --json
+./dist/hcs-release.exe --workspace . --out ./dist/releases --platform linux_amd64 --version $releaseVersion --json
 ```
 
-每个包只在 `bin/<platform>/` 中放当前平台的 CLI，在 `bundle/bin/<platform>/` 和 Provider 镜像中放当前平台的固定运行时，并包含 `SKILL.md`、spec 参考、示例、198/80 项目录、HCS Provider 2.4.29 源码归档、上游许可证、来源清单、兼容性及许可证报告。`release.json` 记录包内逐文件 SHA256。归档使用固定时间戳和排序后的条目，同一输入可重复生成相同字节。
+发布工具会检查 CLI 是目标平台的 AMD64 格式，错配时不会生成归档。每个包只在 `bin/<platform>/` 中放当前平台的 CLI，在 `bundle/bin/<platform>/` 和 Provider 镜像中放当前平台的固定运行时，并包含 `SKILL.md`、spec 参考、示例、198/80 项目录、HCS Provider 2.4.29 源码归档、上游许可证、来源清单、兼容性及许可证报告。`release.json` 记录包内逐文件 SHA256。归档使用固定时间戳和排序后的条目，同一输入可重复生成相同字节。
 
-2026-11-30 的 M4 候选 `0.1.0-m4e` 由该脚本生成。Windows ZIP 解压后在独立目录通过 `version`、`doctor`、安全组＋ECS 示例生成和 mock plan。Linux ZIP 的交叉编译、可执行权限、内容、清单和 sidecar 已检查，但尚未在 Linux 来宾执行。发布前仍需完成全新 Windows/Linux 主机验收、上游签名验签和完整第三方依赖许可证清单。实测摘要见 [发布候选报告](reports/release-candidate.md)。
+2026-11-30 的 M4 候选 `0.1.0-m4f` 由该脚本生成。Windows ZIP 解压后在独立目录通过 `version`、`doctor`、安全组＋ECS 示例生成和 mock plan。Linux ZIP 的交叉编译、可执行权限、内容、清单和 sidecar 已检查，但尚未在 Linux 来宾执行。发布前仍需完成全新 Windows/Linux 主机验收、上游签名验签和完整第三方依赖许可证清单。实测摘要见 [发布候选报告](reports/release-candidate.md)。
 
 [开发计划](docs/superpowers/plans/2026-11-30-hcs-terraform-v1.md) · [M0 兼容性实测](m0-poc/reports/compatibility-report.md)

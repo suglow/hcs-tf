@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/hashicorp/hcl/v2"
@@ -238,14 +239,32 @@ func renderTest(spec resolvedSpec) string {
 		fmt.Fprintf(&out, "\n  override_resource {\n    target          = %s.%s\n    override_during = plan\n    values = {\n      id = %q\n    }\n  }\n",
 			resource.Type, resource.LogicalID, mockID(resource.LogicalID))
 	}
-	for _, assertion := range spec.assertions {
+	for index := 0; index < len(spec.assertions); {
+		assertion := spec.assertions[index]
 		expression := renderPath(assertion.path)
-		condition := fmt.Sprintf("%s == %q", expression, mockID(assertion.reference.resource))
-		if assertion.collection {
-			condition = fmt.Sprintf("contains(%s, %q)", expression, mockID(assertion.reference.resource))
+		if !assertion.collection {
+			fmt.Fprintf(&out, "\n  assert {\n    condition     = %s == %q\n    error_message = %q\n  }\n",
+				expression, mockID(assertion.reference.resource),
+				fmt.Sprintf("%s must reference %s.%s.", expression, assertion.reference.resource, assertion.reference.attribute))
+			index++
+			continue
+		}
+
+		var conditions []string
+		var expected []string
+		for index < len(spec.assertions) &&
+			spec.assertions[index].collection &&
+			renderPath(spec.assertions[index].path) == expression {
+			expected = append(expected, mockID(spec.assertions[index].reference.resource))
+			index++
+		}
+		conditions = append(conditions, fmt.Sprintf("length(%s) == %d", expression, assertion.collectionCount))
+		for _, id := range expected {
+			conditions = append(conditions, fmt.Sprintf("contains(%s, %q)", expression, id))
 		}
 		fmt.Fprintf(&out, "\n  assert {\n    condition     = %s\n    error_message = %q\n  }\n",
-			condition, fmt.Sprintf("%s must reference %s.%s.", expression, assertion.reference.resource, assertion.reference.attribute))
+			strings.Join(conditions, " && "),
+			fmt.Sprintf("%s must contain exactly %d requested element(s).", expression, assertion.collectionCount))
 	}
 	out.WriteString("}\n")
 	return out.String()
@@ -255,18 +274,41 @@ func renderPath(path []pathPart) string {
 	if len(path) < 2 {
 		return ""
 	}
-	var out strings.Builder
-	out.WriteString(path[0].name)
-	out.WriteByte('.')
-	out.WriteString(path[1].name)
-	for _, part := range path[2:] {
-		out.WriteByte('.')
-		out.WriteString(part.name)
-		if part.hasIndex {
-			fmt.Fprintf(&out, "[%d]", part.index)
+	expression := path[0].name + "." + path[1].name
+	for index, part := range path[2:] {
+		if part.set {
+			collection := expression + "." + part.name
+			remainder := path[3+index:]
+			var item strings.Builder
+			item.WriteString("item")
+			for _, child := range remainder {
+				appendPathPart(&item, child)
+			}
+			return fmt.Sprintf("[for item in %s : %s]", collection, item.String())
 		}
+		var segment strings.Builder
+		appendPathPart(&segment, part)
+		expression += segment.String()
 	}
-	return out.String()
+	return expression
+}
+
+func appendPathPart(out *strings.Builder, part pathPart) {
+	if part.indexOnly {
+		fmt.Fprintf(out, "[%d]", part.index)
+		return
+	}
+	if part.mapKey && !logicalIDPattern.MatchString(part.name) {
+		out.WriteString("[")
+		out.WriteString(strconv.Quote(part.name))
+		out.WriteString("]")
+		return
+	}
+	out.WriteByte('.')
+	out.WriteString(part.name)
+	if part.hasIndex {
+		fmt.Fprintf(out, "[%d]", part.index)
+	}
 }
 
 func mockVariableValue(kind, name string) string {
@@ -308,7 +350,9 @@ func renderReadme(spec resolvedSpec) []byte {
 	for _, resource := range spec.Resources {
 		fmt.Fprintf(&out, "- `%s` (`%s`)\n", resource.LogicalID, resource.Type)
 	}
-	out.WriteString("\n## Verification\n\n```sh\nhcs-tf validate --project . --out ./runs --json\n```\n\n")
+	out.WriteString("\n## Verification\n\nRun from this project directory with the package that generated it.\n\n")
+	out.WriteString("Linux:\n\n```sh\n<package-root>/bin/<platform>/hcs-tf validate --bundle <package-root> --project . --out ./runs --json\n```\n\n")
+	out.WriteString("Windows PowerShell:\n\n```powershell\n<package-root>\\bin\\<platform>\\hcs-tf.exe validate --bundle <package-root> --project . --out ./runs --json\n```\n\n")
 	out.WriteString("Mock plan success does not prove tenant permissions, quotas, available zones, image availability, or deployability. Review service limits and replace planned business inputs before a separately authorized real deployment.\n")
 	return []byte(out.String())
 }

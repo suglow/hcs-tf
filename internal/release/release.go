@@ -4,6 +4,7 @@ package release
 import (
 	"archive/zip"
 	"crypto/sha256"
+	"encoding/binary"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -226,7 +227,41 @@ func collectFiles(workspace, platform string, versions sourceManifest) ([]archiv
 	if len(problems) != 0 {
 		return nil, errors.Join(problems...)
 	}
+	cliPath := filepath.Join(workspace, "dist", platform, platformExecutable(platform, "hcs-tf"))
+	if err := verifyCLIExecutable(cliPath, platform); err != nil {
+		return nil, err
+	}
 	return files, nil
+}
+
+func verifyCLIExecutable(path, platform string) error {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return err
+	}
+	switch platform {
+	case "linux_amd64":
+		if len(data) < 20 ||
+			!slices.Equal(data[:4], []byte{0x7f, 'E', 'L', 'F'}) ||
+			data[4] != 2 ||
+			data[5] != 1 ||
+			binary.LittleEndian.Uint16(data[18:20]) != 62 {
+			return fmt.Errorf("CLI is not a Linux AMD64 executable: %s", path)
+		}
+	case "windows_amd64":
+		if len(data) < 0x46 || !slices.Equal(data[:2], []byte{'M', 'Z'}) {
+			return fmt.Errorf("CLI is not a Windows AMD64 executable: %s", path)
+		}
+		peOffset := int(binary.LittleEndian.Uint32(data[0x3c:0x40]))
+		if peOffset < 0 || peOffset+6 > len(data) ||
+			!slices.Equal(data[peOffset:peOffset+4], []byte{'P', 'E', 0, 0}) ||
+			binary.LittleEndian.Uint16(data[peOffset+4:peOffset+6]) != 0x8664 {
+			return fmt.Errorf("CLI is not a Windows AMD64 executable: %s", path)
+		}
+	default:
+		return fmt.Errorf("unsupported platform %q", platform)
+	}
+	return nil
 }
 
 func verifyRuntimeHashes(root string, runtimeData []byte, names ...string) error {

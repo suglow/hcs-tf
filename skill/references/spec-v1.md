@@ -22,6 +22,18 @@
       }
     },
     {
+      "logical_id": "subnet",
+      "type": "hcs_vpc_subnet",
+      "arguments": {
+        "name": "subnet",
+        "cidr": "10.60.1.0/24",
+        "gateway_ip": "10.60.1.1",
+        "vpc_id": {
+          "$ref": "network.id"
+        }
+      }
+    },
+    {
       "logical_id": "server",
       "type": "hcs_ecs_compute_instance",
       "arguments": {
@@ -34,7 +46,7 @@
         "network": [
           {
             "uuid": {
-              "$ref": "network.id"
+              "$ref": "subnet.id"
             }
           }
         ]
@@ -52,7 +64,7 @@
 | `type` | Exact HCS resource name from catalog v2.4.29. |
 | `arguments` | Top-level attributes from the Provider Schema. Numbers use JSON numbers. Objects, lists, and maps use JSON containers. |
 | `blocks` | Optional Provider Schema blocks keyed by block name. Each value is an array because Terraform `list`, `set`, and `single` blocks are emitted from entries. Required minimum and maximum counts follow the Schema. |
-| `$ref` | `{"$ref":"<logical_id>.id"}`. It adds a Terraform reference and an assertion that detects a different resource association. Schema v1 supports only `.id` references. |
+| `$ref` | `{"$ref":"<logical_id>.id"}`. It adds a Terraform reference and an assertion that detects a different resource association. References work in top-level attributes, object/map values, array elements, and nested block attributes. For a list or set of references, the assertion also checks membership count so extra elements fail. Schema v1 supports only `.id` references. |
 | `$var` | `{"$var":"<variable-name>"}`. The generated Terraform variable is required unless the customer later adds a deliberate default. |
 
 Supported variable types are `string`, `number`, `bool`, `list(string)`, `set(string)`, and `map(string)`.
@@ -61,7 +73,7 @@ Supported variable types are `string`, `number`, `bool`, `list(string)`, `set(st
 
 The generator rejects unknown or computed-only attributes, missing required attributes, unknown blocks, missing required blocks, duplicate logical IDs, dangling references, malformed expressions, and unknown variables. Terraform `validate` and mock plan run after generation for Provider-level rules.
 
-Generated tests always use the default HCS `mock_provider`, `command = plan`, per-resource plan overrides, and assertions derived from `$ref`. Repair the spec when a relationship is wrong. Preserve the assertions during repair.
+Generated tests always use the default HCS `mock_provider`, `command = plan`, per-resource plan overrides, and assertions derived from `$ref`. Assertion paths follow Provider block nesting modes, including projections for `set` blocks. Repair the spec when a relationship is wrong. Preserve the assertions during repair.
 
 ## Suggested input questions
 

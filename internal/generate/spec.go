@@ -76,16 +76,20 @@ type reference struct {
 }
 
 type assertion struct {
-	resource   Resource
-	path       []pathPart
-	reference  reference
-	collection bool
+	resource        Resource
+	path            []pathPart
+	reference       reference
+	collection      bool
+	collectionCount int
 }
 
 type pathPart struct {
-	name     string
-	index    int
-	hasIndex bool
+	name      string
+	index     int
+	hasIndex  bool
+	set       bool
+	mapKey    bool
+	indexOnly bool
 }
 
 type resolvedSpec struct {
@@ -228,14 +232,28 @@ func validateBlocks(prefix string, resource Resource, schemas map[string]blockTy
 			if err := validateArguments(blockPrefix, block, schema.Block.Attributes); err != nil {
 				problems = append(problems, err)
 			}
+			blockPath := pathPart{name: name}
+			switch schema.Nesting {
+			case "list":
+				blockPath.index = index
+				blockPath.hasIndex = true
+			case "set":
+				blockPath.set = true
+			}
 			path := []pathPart{
 				{name: resource.Type},
 				{name: resource.LogicalID},
-				{name: name, index: index, hasIndex: true},
+				blockPath,
 			}
 			collected, err := collectAttributeAssertions(resource, path, block, variables, resources, resourceSchemas)
 			if err != nil {
 				problems = append(problems, fmt.Errorf("%s: %w", blockPrefix, err))
+			}
+			if schema.Nesting == "set" {
+				for refIndex := range collected {
+					collected[refIndex].collection = true
+					collected[refIndex].collectionCount = len(blocks)
+				}
 			}
 			*assertions = append(*assertions, collected...)
 		}
@@ -261,64 +279,73 @@ func validateBlocks(prefix string, resource Resource, schemas map[string]blockTy
 func collectAttributeAssertions(resource Resource, basePath []pathPart, values map[string]any, variables map[string]Variable, resources map[string]Resource, schemas map[string]resourceSchema) ([]assertion, error) {
 	var assertions []assertion
 	for _, name := range slices.Sorted(maps.Keys(values)) {
-		value := values[name]
 		path := append(slices.Clone(basePath), pathPart{name: name})
-		if ref, ok, err := parseReference(value); err != nil {
-			return nil, fmt.Errorf("%s: %w", name, err)
-		} else if ok {
-			if problems := validateReference(ref, resources, schemas); len(problems) != 0 {
-				return nil, fmt.Errorf("%s: %w", name, errors.Join(problems...))
-			}
-			assertions = append(assertions, assertion{resource: resource, path: path, reference: ref})
-			continue
-		}
-		if err := validateScalarValues(value, variables, resources, schemas); err != nil {
+		collected, err := collectValueAssertions(resource, path, values[name], variables, resources, schemas)
+		if err != nil {
 			return nil, fmt.Errorf("%s: %w", name, err)
 		}
-		if items, ok := value.([]any); ok {
-			for _, item := range items {
-				ref, isRef, err := parseReference(item)
-				if err != nil {
-					return nil, fmt.Errorf("%s: %w", name, err)
-				}
-				if isRef {
-					assertions = append(assertions, assertion{resource: resource, path: path, reference: ref, collection: true})
-				}
-			}
-		}
+		assertions = append(assertions, collected...)
 	}
 	return assertions, nil
 }
 
-func validateScalarValues(value any, variables map[string]Variable, resources map[string]Resource, schemas map[string]resourceSchema) error {
+func collectValueAssertions(resource Resource, path []pathPart, value any, variables map[string]Variable, resources map[string]Resource, schemas map[string]resourceSchema) ([]assertion, error) {
 	if name, ok, err := parseVariable(value); err != nil {
-		return err
+		return nil, err
 	} else if ok {
 		if _, exists := variables[name]; !exists {
-			return fmt.Errorf("reference to unknown variable %q", name)
+			return nil, fmt.Errorf("reference to unknown variable %q", name)
 		}
-		return nil
+		return nil, nil
 	}
 	if ref, ok, err := parseReference(value); err != nil {
-		return err
+		return nil, err
 	} else if ok {
-		return errors.Join(validateReference(ref, resources, schemas)...)
+		if problems := validateReference(ref, resources, schemas); len(problems) != 0 {
+			return nil, errors.Join(problems...)
+		}
+		return []assertion{{resource: resource, path: path, reference: ref}}, nil
 	}
 	switch typed := value.(type) {
 	case map[string]any:
+		var assertions []assertion
 		for _, name := range slices.Sorted(maps.Keys(typed)) {
-			if err := validateScalarValues(typed[name], variables, resources, schemas); err != nil {
-				return fmt.Errorf("%s: %w", name, err)
+			childPath := append(slices.Clone(path), pathPart{name: name, mapKey: true})
+			collected, err := collectValueAssertions(resource, childPath, typed[name], variables, resources, schemas)
+			if err != nil {
+				return nil, fmt.Errorf("%s: %w", name, err)
 			}
+			assertions = append(assertions, collected...)
 		}
+		return assertions, nil
 	case []any:
+		var assertions []assertion
 		for i, item := range typed {
-			if err := validateScalarValues(item, variables, resources, schemas); err != nil {
-				return fmt.Errorf("item %d: %w", i, err)
+			if ref, ok, err := parseReference(item); err != nil {
+				return nil, fmt.Errorf("item %d: %w", i, err)
+			} else if ok {
+				if problems := validateReference(ref, resources, schemas); len(problems) != 0 {
+					return nil, fmt.Errorf("item %d: %w", i, errors.Join(problems...))
+				}
+				assertions = append(assertions, assertion{
+					resource:        resource,
+					path:            path,
+					reference:       ref,
+					collection:      true,
+					collectionCount: len(typed),
+				})
+				continue
 			}
+			childPath := append(slices.Clone(path), pathPart{index: i, hasIndex: true, indexOnly: true})
+			collected, err := collectValueAssertions(resource, childPath, item, variables, resources, schemas)
+			if err != nil {
+				return nil, fmt.Errorf("item %d: %w", i, err)
+			}
+			assertions = append(assertions, collected...)
 		}
+		return assertions, nil
 	}
-	return nil
+	return nil, nil
 }
 
 func validateReference(ref reference, resources map[string]Resource, schemas map[string]resourceSchema) []error {

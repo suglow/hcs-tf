@@ -100,10 +100,16 @@ func TestGenerateCreatesReusableVPCSubnetProject(t *testing.T) {
 		}
 	}
 
-	for _, name := range []string{"README.md", "generation-report.json"} {
-		if _, err := os.Stat(filepath.Join(output, name)); err != nil {
-			t.Errorf("%s was not generated: %v", name, err)
-		}
+	readmeData, err := os.ReadFile(filepath.Join(output, "README.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(readmeData), "<package-root>/bin/<platform>/hcs-tf") ||
+		!strings.Contains(string(readmeData), "--bundle <package-root>") {
+		t.Fatalf("generated README does not show the package-relative CLI and bundle root:\n%s", readmeData)
+	}
+	if _, err := os.Stat(filepath.Join(output, "generation-report.json")); err != nil {
+		t.Errorf("generation-report.json was not generated: %v", err)
 	}
 }
 
