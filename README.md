@@ -92,7 +92,9 @@ go vet ./...
 }
 ```
 
-`$ref` 只接受 `{"$ref":"<logical_id>.<attribute>"}` 形式并生成 Terraform 引用和 mock 断言。生成器拒绝未知资源、未知或只读属性、缺失必填属性、重复逻辑 ID 和悬空引用。每个资源获得独立的 plan 阶段 mock ID，因此多 VPC 场景中连错资源会令测试失败。当前支持扁平 HCS 资源及其顶层 JSON 参数，安全组和 ECS 等包含嵌套块的场景尚待后续迭代。完整 VPC＋子网输入见 [示例 spec](examples/spec-v1-vpc-subnet.json)。
+`$ref` 接受 `{"$ref":"<logical_id>.id"}` 形式并生成 Terraform 引用和 mock 断言，可用于顶层属性、集合元素和嵌套块属性。`variables` 用 `{"$var":"<name>"}` 引用，生成必填 Terraform 变量；当前支持 `string`、`number`、`bool`、`list(string)`、`set(string)` 和 `map(string)`。`blocks` 按 Provider Schema 的 `list`、`set` 或 `single` 嵌套类型生成重复块。
+
+生成器拒绝未知资源、未知或只读属性、缺失必填属性、未知或缺失的必填块、超出数量的重复块、重复逻辑 ID、悬空引用和未知变量。每个资源获得独立的 plan 阶段 mock ID。多 VPC、多子网和多安全组场景中的集合或嵌套块错误关联会令测试失败。完整输入见 [VPC＋子网示例](examples/spec-v1-vpc-subnet.json) 和 [安全组＋ECS 示例](examples/spec-v1-secgroup-ecs.json)。
 
 2026-11-30 的 M1 首批回归使用 Go 1.27.4 构建，两端均执行了 15 个测试场景。Windows 使用当前主机及获准的本机回环连接；Linux 使用仅有回环接口的 Alpine AMD64 来宾。两端都另行运行了编译后的 `doctor` 和子网 `validate` 命令。测试覆盖现有两个黄金工程、字段位置诊断、断言失败和执行前拒绝隐式 apply。全新 Windows 发行包和客户 Agent 的安装流程留待后续验收。
 

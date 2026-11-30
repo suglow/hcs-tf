@@ -3,13 +3,16 @@ package generate
 import (
 	"encoding/json"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
 
 	"github.com/hashicorp/hcl/v2"
+	"github.com/hashicorp/hcl/v2/hclsyntax"
 	"github.com/hashicorp/hcl/v2/hclwrite"
+	"github.com/zclconf/go-cty/cty"
 
 	"hcs-tf/internal/catalog"
 )
@@ -35,6 +38,7 @@ type Report struct {
 	ResourceCount  int      `json:"resource_count"`
 	ReferenceCount int      `json:"reference_count"`
 	Resources      []string `json:"resources"`
+	Variables      []string `json:"variables,omitempty"`
 }
 
 func Generate(c catalog.Catalog, spec Spec, output string) (Report, error) {
@@ -62,18 +66,19 @@ func Generate(c catalog.Catalog, spec Spec, output string) (Report, error) {
 	if err != nil {
 		return report, err
 	}
-	test := []byte(renderTest(resolved))
+	test := hclwrite.Format([]byte(renderTest(resolved)))
 	report = Report{
-		SchemaVersion: SchemaVersion,
-		Name:          resolved.Name,
-		Provider:      catalog.Address,
-		ProviderVer:   catalog.Version,
-		ResourceCount: len(resolved.Resources),
-		Resources:     make([]string, 0, len(resolved.Resources)),
+		SchemaVersion:  SchemaVersion,
+		Name:           resolved.Name,
+		Provider:       catalog.Address,
+		ProviderVer:    catalog.Version,
+		ResourceCount:  len(resolved.Resources),
+		ReferenceCount: len(resolved.assertions),
+		Resources:      make([]string, 0, len(resolved.Resources)),
+		Variables:      slices.Sorted(maps.Keys(resolved.Variables)),
 	}
 	for _, resource := range resolved.Resources {
 		report.Resources = append(report.Resources, resource.LogicalID)
-		report.ReferenceCount += len(resolved.references[resource.LogicalID])
 	}
 	reportData, err := json.MarshalIndent(report, "", "  ")
 	if err != nil {
@@ -103,73 +108,180 @@ func renderMain(spec resolvedSpec) ([]byte, error) {
 		return nil, fmt.Errorf("render provider block: %s", diagnostics.Error())
 	}
 	file.Body().AppendUnstructuredTokens(provider.Body().BuildTokens(nil))
+	for _, name := range slices.Sorted(maps.Keys(spec.Variables)) {
+		variable := spec.Variables[name]
+		block := file.Body().AppendNewBlock("variable", []string{name})
+		block.Body().SetAttributeRaw("type", rawExpressionTokens(variable.Type))
+		if variable.Description != "" {
+			block.Body().SetAttributeValue("description", cty.StringVal(variable.Description))
+		}
+		file.Body().AppendNewline()
+	}
+	resources := make(map[string]Resource, len(spec.Resources))
+	for _, resource := range spec.Resources {
+		resources[resource.LogicalID] = resource
+	}
 	for _, resource := range spec.Resources {
 		block := file.Body().AppendNewBlock("resource", []string{resource.Type, resource.LogicalID})
-		for _, name := range sortedArgumentNames(resource.Arguments) {
-			value := resource.Arguments[name]
-			if ref, ok := asReference(value); ok {
-				block.Body().SetAttributeTraversal(name, hcl.Traversal{
-					hcl.TraverseRoot{Name: spec.resourcesByID()[ref.resource].Type},
-					hcl.TraverseAttr{Name: ref.resource},
-					hcl.TraverseAttr{Name: ref.attribute},
-				})
-				continue
+		schema := spec.schemas[resource.LogicalID]
+		if err := appendAttributes(block.Body(), resource.Arguments, resources); err != nil {
+			return nil, fmt.Errorf("%s: %w", resource.LogicalID, err)
+		}
+		for _, name := range slices.Sorted(maps.Keys(resource.Blocks)) {
+			blockSchema := schema.Block.BlockTypes[name]
+			for _, entry := range resource.Blocks[name] {
+				child := block.Body().AppendNewBlock(name, nil)
+				if err := appendAttributes(child.Body(), entry, resources); err != nil {
+					return nil, fmt.Errorf("%s.%s: %w", resource.LogicalID, name, err)
+				}
+				if len(blockSchema.Block.BlockTypes) != 0 {
+					return nil, fmt.Errorf("%s.%s: nested block generation is not supported in schema_version 1", resource.LogicalID, name)
+				}
 			}
-			converted, err := attributeValue(value)
-			if err != nil {
-				return nil, fmt.Errorf("%s.%s: %w", resource.LogicalID, name, err)
-			}
-			block.Body().SetAttributeValue(name, converted)
 		}
 		file.Body().AppendNewline()
 	}
 	return hclwrite.Format(file.Bytes()), nil
 }
 
-func (spec resolvedSpec) resourcesByID() map[string]Resource {
-	resources := make(map[string]Resource, len(spec.Resources))
-	for _, resource := range spec.Resources {
-		resources[resource.LogicalID] = resource
+func appendAttributes(body *hclwrite.Body, values map[string]any, resources map[string]Resource) error {
+	for _, name := range slices.Sorted(maps.Keys(values)) {
+		tokens, err := expressionTokens(values[name], resources)
+		if err != nil {
+			return fmt.Errorf("%s: %w", name, err)
+		}
+		body.SetAttributeRaw(name, tokens)
 	}
-	return resources
+	return nil
 }
 
-func sortedArgumentNames(values map[string]any) []string {
-	names := make([]string, 0, len(values))
-	for name := range values {
-		names = append(names, name)
+func expressionTokens(value any, resources map[string]Resource) (hclwrite.Tokens, error) {
+	if ref, ok, err := parseReference(value); err != nil {
+		return nil, err
+	} else if ok {
+		target, exists := resources[ref.resource]
+		if !exists {
+			return nil, fmt.Errorf("reference to unknown resource %q", ref.resource)
+		}
+		return hclwrite.TokensForTraversal(hcl.Traversal{
+			hcl.TraverseRoot{Name: target.Type},
+			hcl.TraverseAttr{Name: ref.resource},
+			hcl.TraverseAttr{Name: ref.attribute},
+		}), nil
 	}
-	slices.Sort(names)
-	return names
+	if name, ok, err := parseVariable(value); err != nil {
+		return nil, err
+	} else if ok {
+		return hclwrite.TokensForTraversal(hcl.Traversal{
+			hcl.TraverseRoot{Name: "var"},
+			hcl.TraverseAttr{Name: name},
+		}), nil
+	}
+	switch typed := value.(type) {
+	case nil:
+		return hclwrite.TokensForValue(cty.NullVal(cty.DynamicPseudoType)), nil
+	case string:
+		return hclwrite.TokensForValue(cty.StringVal(typed)), nil
+	case bool:
+		return hclwrite.TokensForValue(cty.BoolVal(typed)), nil
+	case json.Number:
+		number, err := cty.ParseNumberVal(typed.String())
+		if err != nil {
+			return nil, err
+		}
+		return hclwrite.TokensForValue(number), nil
+	case []any:
+		items := make([]hclwrite.Tokens, len(typed))
+		for i, item := range typed {
+			tokens, err := expressionTokens(item, resources)
+			if err != nil {
+				return nil, fmt.Errorf("item %d: %w", i, err)
+			}
+			items[i] = tokens
+		}
+		return hclwrite.TokensForTuple(items), nil
+	case map[string]any:
+		items := make([]hclwrite.ObjectAttrTokens, 0, len(typed))
+		for _, name := range slices.Sorted(maps.Keys(typed)) {
+			tokens, err := expressionTokens(typed[name], resources)
+			if err != nil {
+				return nil, fmt.Errorf("%s: %w", name, err)
+			}
+			keyTokens := hclwrite.TokensForValue(cty.StringVal(name))
+			if logicalIDPattern.MatchString(name) {
+				keyTokens = hclwrite.TokensForIdentifier(name)
+			}
+			items = append(items, hclwrite.ObjectAttrTokens{Name: keyTokens, Value: tokens})
+		}
+		return hclwrite.TokensForObject(items), nil
+	default:
+		return nil, fmt.Errorf("unsupported JSON value %T", value)
+	}
+}
+
+func rawExpressionTokens(expression string) hclwrite.Tokens {
+	return hclwrite.Tokens{{Type: hclsyntax.TokenIdent, Bytes: []byte(expression)}}
 }
 
 func renderTest(spec resolvedSpec) string {
 	var out strings.Builder
 	out.WriteString("mock_provider \"hcs\" {\n  override_during = plan\n}\n\n")
 	out.WriteString("run \"mock_plan\" {\n  command = plan\n")
+	if len(spec.Variables) != 0 {
+		out.WriteString("\n  variables {\n")
+		for _, name := range slices.Sorted(maps.Keys(spec.Variables)) {
+			fmt.Fprintf(&out, "    %s = %s\n", name, mockVariableValue(spec.Variables[name].Type, name))
+		}
+		out.WriteString("  }\n")
+	}
 	for _, resource := range spec.Resources {
 		fmt.Fprintf(&out, "\n  override_resource {\n    target          = %s.%s\n    override_during = plan\n    values = {\n      id = %q\n    }\n  }\n",
 			resource.Type, resource.LogicalID, mockID(resource.LogicalID))
 	}
-	for _, resource := range spec.Resources {
-		for _, name := range sortedReferenceNames(spec.references[resource.LogicalID]) {
-			ref := spec.references[resource.LogicalID][name]
-			fmt.Fprintf(&out, "\n  assert {\n    condition     = %s.%s.%s == %q\n    error_message = %q\n  }\n",
-				resource.Type, resource.LogicalID, name, mockID(ref.resource),
-				fmt.Sprintf("%s.%s must reference %s.%s.", resource.LogicalID, name, ref.resource, ref.attribute))
+	for _, assertion := range spec.assertions {
+		expression := renderPath(assertion.path)
+		condition := fmt.Sprintf("%s == %q", expression, mockID(assertion.reference.resource))
+		if assertion.collection {
+			condition = fmt.Sprintf("contains(%s, %q)", expression, mockID(assertion.reference.resource))
 		}
+		fmt.Fprintf(&out, "\n  assert {\n    condition     = %s\n    error_message = %q\n  }\n",
+			condition, fmt.Sprintf("%s must reference %s.%s.", expression, assertion.reference.resource, assertion.reference.attribute))
 	}
 	out.WriteString("}\n")
 	return out.String()
 }
 
-func sortedReferenceNames(values map[string]reference) []string {
-	names := make([]string, 0, len(values))
-	for name := range values {
-		names = append(names, name)
+func renderPath(path []pathPart) string {
+	if len(path) < 2 {
+		return ""
 	}
-	slices.Sort(names)
-	return names
+	var out strings.Builder
+	out.WriteString(path[0].name)
+	out.WriteByte('.')
+	out.WriteString(path[1].name)
+	for _, part := range path[2:] {
+		out.WriteByte('.')
+		out.WriteString(part.name)
+		if part.hasIndex {
+			fmt.Fprintf(&out, "[%d]", part.index)
+		}
+	}
+	return out.String()
+}
+
+func mockVariableValue(kind, name string) string {
+	switch kind {
+	case "number":
+		return "1"
+	case "bool":
+		return "true"
+	case "list(string)", "set(string)":
+		return "[]"
+	case "map(string)":
+		return "{}"
+	default:
+		return fmt.Sprintf("%q", "mock-"+name)
+	}
 }
 
 func mockID(logicalID string) string {
@@ -180,6 +292,18 @@ func renderReadme(spec resolvedSpec) []byte {
 	var out strings.Builder
 	fmt.Fprintf(&out, "# %s\n\n", spec.Name)
 	out.WriteString("Generated by `hcs-tf` for Terraform 1.17.1 and HCS Provider 2.4.29. The generated test uses only the local HCS mock provider and `command = plan`.\n\n")
+	if len(spec.Variables) != 0 {
+		out.WriteString("## Inputs\n\n")
+		for _, name := range slices.Sorted(maps.Keys(spec.Variables)) {
+			variable := spec.Variables[name]
+			fmt.Fprintf(&out, "- `%s` (`%s`)", name, variable.Type)
+			if variable.Description != "" {
+				fmt.Fprintf(&out, ": %s", variable.Description)
+			}
+			out.WriteString("\n")
+		}
+		out.WriteString("\n")
+	}
 	out.WriteString("## Resources\n\n")
 	for _, resource := range spec.Resources {
 		fmt.Fprintf(&out, "- `%s` (`%s`)\n", resource.LogicalID, resource.Type)

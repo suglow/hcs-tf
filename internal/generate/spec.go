@@ -7,29 +7,67 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"regexp"
 	"slices"
 	"strings"
-
-	"github.com/zclconf/go-cty/cty"
 
 	"hcs-tf/internal/catalog"
 )
 
 const SchemaVersion = 1
 
-var logicalIDPattern = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
+var (
+	logicalIDPattern = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
+	variableTypes    = map[string]bool{
+		"string":       true,
+		"number":       true,
+		"bool":         true,
+		"list(string)": true,
+		"set(string)":  true,
+		"map(string)":  true,
+	}
+)
 
 type Spec struct {
-	SchemaVersion int        `json:"schema_version"`
-	Name          string     `json:"name"`
-	Resources     []Resource `json:"resources"`
+	SchemaVersion int                 `json:"schema_version"`
+	Name          string              `json:"name"`
+	Variables     map[string]Variable `json:"variables,omitempty"`
+	Resources     []Resource          `json:"resources"`
+}
+
+type Variable struct {
+	Type        string `json:"type"`
+	Description string `json:"description,omitempty"`
 }
 
 type Resource struct {
-	LogicalID string         `json:"logical_id"`
-	Type      string         `json:"type"`
-	Arguments map[string]any `json:"arguments"`
+	LogicalID string                      `json:"logical_id"`
+	Type      string                      `json:"type"`
+	Arguments map[string]any              `json:"arguments"`
+	Blocks    map[string][]map[string]any `json:"blocks,omitempty"`
+}
+
+type attributeSchema struct {
+	Required bool `json:"required"`
+	Optional bool `json:"optional"`
+	Computed bool `json:"computed"`
+}
+
+type blockSchema struct {
+	Attributes map[string]attributeSchema `json:"attributes"`
+	BlockTypes map[string]blockTypeSchema `json:"block_types"`
+}
+
+type blockTypeSchema struct {
+	Block    blockSchema `json:"block"`
+	Nesting  string      `json:"nesting_mode"`
+	MinItems int         `json:"min_items"`
+	MaxItems int         `json:"max_items"`
+}
+
+type resourceSchema struct {
+	Block blockSchema `json:"block"`
 }
 
 type reference struct {
@@ -37,20 +75,23 @@ type reference struct {
 	attribute string
 }
 
-type resourceSchema struct {
-	Block struct {
-		Attributes map[string]struct {
-			Required bool `json:"required"`
-			Optional bool `json:"optional"`
-			Computed bool `json:"computed"`
-		} `json:"attributes"`
-		BlockTypes map[string]json.RawMessage `json:"block_types"`
-	} `json:"block"`
+type assertion struct {
+	resource   Resource
+	path       []pathPart
+	reference  reference
+	collection bool
+}
+
+type pathPart struct {
+	name     string
+	index    int
+	hasIndex bool
 }
 
 type resolvedSpec struct {
 	Spec
-	references map[string]map[string]reference
+	assertions []assertion
+	schemas    map[string]resourceSchema
 }
 
 func Decode(r io.Reader) (Spec, error) {
@@ -69,7 +110,6 @@ func Decode(r io.Reader) (Spec, error) {
 
 func resolve(spec Spec, c catalog.Catalog) (resolvedSpec, error) {
 	var result resolvedSpec
-	var problems []error
 	if spec.SchemaVersion != SchemaVersion {
 		return result, fmt.Errorf("unsupported spec schema_version %d (expected %d)", spec.SchemaVersion, SchemaVersion)
 	}
@@ -80,9 +120,22 @@ func resolve(spec Spec, c catalog.Catalog) (resolvedSpec, error) {
 		return result, fmt.Errorf("spec must contain at least one resource")
 	}
 
-	result = resolvedSpec{Spec: spec, references: map[string]map[string]reference{}}
+	var problems []error
+	for _, name := range slices.Sorted(maps.Keys(spec.Variables)) {
+		variable := spec.Variables[name]
+		if !logicalIDPattern.MatchString(name) {
+			problems = append(problems, fmt.Errorf("variable %q must be an HCL identifier", name))
+		}
+		if !variableTypes[variable.Type] {
+			problems = append(problems, fmt.Errorf("variable %s has unsupported type %q", name, variable.Type))
+		}
+	}
+
+	result = resolvedSpec{
+		Spec:    spec,
+		schemas: map[string]resourceSchema{},
+	}
 	resources := map[string]Resource{}
-	schemas := map[string]resourceSchema{}
 	for i, resource := range spec.Resources {
 		prefix := fmt.Sprintf("resources[%d]", i)
 		if !logicalIDPattern.MatchString(resource.LogicalID) {
@@ -104,45 +157,168 @@ func resolve(spec Spec, c catalog.Catalog) (resolvedSpec, error) {
 			continue
 		}
 		resources[resource.LogicalID] = resource
-		schemas[resource.LogicalID] = schema
-		result.references[resource.LogicalID] = map[string]reference{}
+		result.schemas[resource.LogicalID] = schema
+		result.Spec.Resources[i] = resource
 	}
 
-	for i, resource := range spec.Resources {
+	for i, resource := range result.Resources {
 		if resources[resource.LogicalID].LogicalID == "" {
 			continue
 		}
-		schema := schemas[resource.LogicalID]
-		for _, name := range slices.Sorted(mapsKeys(resource.Arguments)) {
-			attribute, exists := schema.Block.Attributes[name]
-			if !exists {
-				problems = append(problems, fmt.Errorf("resources[%d].arguments.%s is not a top-level attribute of %s", i, name, resource.Type))
-				continue
-			}
-			if !attribute.Required && !attribute.Optional {
-				problems = append(problems, fmt.Errorf("resources[%d].arguments.%s is computed-only and cannot be set", i, name))
-				continue
-			}
-			ref, isReference, referenceErr := parseReference(resource.Arguments[name])
-			if referenceErr != nil {
-				problems = append(problems, fmt.Errorf("resources[%d].arguments.%s: %w", i, name, referenceErr))
-				continue
-			}
-			if isReference {
-				problems = append(problems, validateReference(ref, resources, schemas)...)
-				result.references[resource.LogicalID][name] = ref
-			}
+		schema := result.schemas[resource.LogicalID]
+		prefix := fmt.Sprintf("resources[%d]", i)
+		if err := validateArguments(prefix, resource.Arguments, schema.Block.Attributes); err != nil {
+			problems = append(problems, err)
 		}
-		for name, attribute := range schema.Block.Attributes {
-			if attribute.Required && resource.Arguments[name] == nil {
-				problems = append(problems, fmt.Errorf("resources[%d].arguments.%s is required for %s", i, name, resource.Type))
-			}
+		refs, err := collectAttributeAssertions(resource, []pathPart{{name: resource.Type}, {name: resource.LogicalID}}, resource.Arguments, spec.Variables, resources, result.schemas)
+		if err != nil {
+			problems = append(problems, fmt.Errorf("%s.arguments: %w", prefix, err))
+		}
+		result.assertions = append(result.assertions, refs...)
+		if err := validateBlocks(prefix, resource, schema.Block.BlockTypes, spec.Variables, resources, result.schemas, &result.assertions); err != nil {
+			problems = append(problems, err)
 		}
 	}
 	if len(problems) != 0 {
 		return resolvedSpec{}, errors.Join(problems...)
 	}
 	return result, nil
+}
+
+func validateArguments(prefix string, arguments map[string]any, schemas map[string]attributeSchema) error {
+	var problems []error
+	for _, name := range slices.Sorted(maps.Keys(arguments)) {
+		attribute, exists := schemas[name]
+		if !exists {
+			problems = append(problems, fmt.Errorf("%s.arguments.%s is not a schema attribute", prefix, name))
+			continue
+		}
+		if !attribute.Required && !attribute.Optional {
+			problems = append(problems, fmt.Errorf("%s.arguments.%s is computed-only and cannot be set", prefix, name))
+		}
+	}
+	for name, attribute := range schemas {
+		if attribute.Required && arguments[name] == nil {
+			problems = append(problems, fmt.Errorf("%s.arguments.%s is required", prefix, name))
+		}
+	}
+	return errors.Join(problems...)
+}
+
+func validateBlocks(prefix string, resource Resource, schemas map[string]blockTypeSchema, variables map[string]Variable, resources map[string]Resource, resourceSchemas map[string]resourceSchema, assertions *[]assertion) error {
+	var problems []error
+	for _, name := range slices.Sorted(maps.Keys(resource.Blocks)) {
+		schema, exists := schemas[name]
+		if !exists {
+			problems = append(problems, fmt.Errorf("%s.blocks.%s is not a top-level block of %s", prefix, name, resource.Type))
+			continue
+		}
+		blocks := resource.Blocks[name]
+		if schema.MinItems > 0 && len(blocks) < schema.MinItems {
+			problems = append(problems, fmt.Errorf("%s.blocks.%s requires at least %d item(s)", prefix, name, schema.MinItems))
+		}
+		if schema.MaxItems > 0 && len(blocks) > schema.MaxItems {
+			problems = append(problems, fmt.Errorf("%s.blocks.%s allows at most %d item(s)", prefix, name, schema.MaxItems))
+		}
+		if schema.Nesting == "single" && len(blocks) > 1 {
+			problems = append(problems, fmt.Errorf("%s.blocks.%s allows one item", prefix, name))
+		}
+		for index, block := range blocks {
+			blockPrefix := fmt.Sprintf("%s.blocks.%s[%d]", prefix, name, index)
+			if err := validateArguments(blockPrefix, block, schema.Block.Attributes); err != nil {
+				problems = append(problems, err)
+			}
+			path := []pathPart{
+				{name: resource.Type},
+				{name: resource.LogicalID},
+				{name: name, index: index, hasIndex: true},
+			}
+			collected, err := collectAttributeAssertions(resource, path, block, variables, resources, resourceSchemas)
+			if err != nil {
+				problems = append(problems, fmt.Errorf("%s: %w", blockPrefix, err))
+			}
+			*assertions = append(*assertions, collected...)
+		}
+	}
+	for name, schema := range schemas {
+		if schema.MinItems > 0 && len(resource.Blocks[name]) < schema.MinItems {
+			message := fmt.Sprintf("%s.blocks.%s requires at least %d item(s)", prefix, name, schema.MinItems)
+			duplicate := false
+			for _, problem := range problems {
+				if problem.Error() == message {
+					duplicate = true
+					break
+				}
+			}
+			if !duplicate {
+				problems = append(problems, errors.New(message))
+			}
+		}
+	}
+	return errors.Join(problems...)
+}
+
+func collectAttributeAssertions(resource Resource, basePath []pathPart, values map[string]any, variables map[string]Variable, resources map[string]Resource, schemas map[string]resourceSchema) ([]assertion, error) {
+	var assertions []assertion
+	for _, name := range slices.Sorted(maps.Keys(values)) {
+		value := values[name]
+		path := append(slices.Clone(basePath), pathPart{name: name})
+		if ref, ok, err := parseReference(value); err != nil {
+			return nil, fmt.Errorf("%s: %w", name, err)
+		} else if ok {
+			if problems := validateReference(ref, resources, schemas); len(problems) != 0 {
+				return nil, fmt.Errorf("%s: %w", name, errors.Join(problems...))
+			}
+			assertions = append(assertions, assertion{resource: resource, path: path, reference: ref})
+			continue
+		}
+		if err := validateScalarValues(value, variables, resources, schemas); err != nil {
+			return nil, fmt.Errorf("%s: %w", name, err)
+		}
+		if items, ok := value.([]any); ok {
+			for _, item := range items {
+				ref, isRef, err := parseReference(item)
+				if err != nil {
+					return nil, fmt.Errorf("%s: %w", name, err)
+				}
+				if isRef {
+					assertions = append(assertions, assertion{resource: resource, path: path, reference: ref, collection: true})
+				}
+			}
+		}
+	}
+	return assertions, nil
+}
+
+func validateScalarValues(value any, variables map[string]Variable, resources map[string]Resource, schemas map[string]resourceSchema) error {
+	if name, ok, err := parseVariable(value); err != nil {
+		return err
+	} else if ok {
+		if _, exists := variables[name]; !exists {
+			return fmt.Errorf("reference to unknown variable %q", name)
+		}
+		return nil
+	}
+	if ref, ok, err := parseReference(value); err != nil {
+		return err
+	} else if ok {
+		return errors.Join(validateReference(ref, resources, schemas)...)
+	}
+	switch typed := value.(type) {
+	case map[string]any:
+		for _, name := range slices.Sorted(maps.Keys(typed)) {
+			if err := validateScalarValues(typed[name], variables, resources, schemas); err != nil {
+				return fmt.Errorf("%s: %w", name, err)
+			}
+		}
+	case []any:
+		for i, item := range typed {
+			if err := validateScalarValues(item, variables, resources, schemas); err != nil {
+				return fmt.Errorf("item %d: %w", i, err)
+			}
+		}
+	}
+	return nil
 }
 
 func validateReference(ref reference, resources map[string]Resource, schemas map[string]resourceSchema) []error {
@@ -154,32 +330,16 @@ func validateReference(ref reference, resources map[string]Resource, schemas map
 	if _, exists := schema.Block.Attributes[ref.attribute]; !exists {
 		return []error{fmt.Errorf("reference to unknown attribute %s.%s on %s", ref.resource, ref.attribute, target.Type)}
 	}
+	if ref.attribute != "id" {
+		return []error{fmt.Errorf("reference to %s.%s is unsupported in schema_version 1 (only .id is supported)", ref.resource, ref.attribute)}
+	}
 	return nil
 }
 
-func asReference(value any) (reference, bool) {
-	ref, ok, err := parseReference(value)
-	if err != nil {
-		return reference{}, false
-	}
-	return ref, ok
-}
-
 func parseReference(value any) (reference, bool, error) {
-	object, ok := value.(map[string]any)
-	if !ok {
-		return reference{}, false, nil
-	}
-	raw, hasRef := object["$ref"]
-	if !hasRef {
-		return reference{}, false, nil
-	}
-	if len(object) != 1 {
-		return reference{}, false, fmt.Errorf(`invalid $ref: expected {"$ref":"resource.attribute"}`)
-	}
-	text, ok := raw.(string)
-	if !ok {
-		return reference{}, false, fmt.Errorf(`invalid $ref: expected a string "resource.attribute"`)
+	text, found, err := parseReferenceObject(value, "$ref")
+	if err != nil || !found {
+		return reference{}, found, err
 	}
 	parts := strings.Split(text, ".")
 	if len(parts) != 2 || parts[0] == "" || parts[1] == "" {
@@ -188,62 +348,41 @@ func parseReference(value any) (reference, bool, error) {
 	return reference{resource: parts[0], attribute: parts[1]}, true, nil
 }
 
-func attributeValue(value any) (cty.Value, error) {
-	if _, ok := asReference(value); ok {
-		return cty.NilVal, fmt.Errorf("internal error: reference reached value conversion")
+func parseVariable(value any) (string, bool, error) {
+	text, found, err := parseReferenceObject(value, "$var")
+	if err != nil || !found {
+		return "", found, err
 	}
-	switch typed := value.(type) {
-	case nil:
-		return cty.NullVal(cty.DynamicPseudoType), nil
-	case string:
-		return cty.StringVal(typed), nil
-	case bool:
-		return cty.BoolVal(typed), nil
-	case json.Number:
-		if value, err := typed.Int64(); err == nil {
-			return cty.NumberIntVal(value), nil
-		}
-		value, err := cty.ParseNumberVal(typed.String())
-		if err != nil {
-			return cty.NilVal, err
-		}
-		return value, nil
-	case []any:
-		values := make([]cty.Value, len(typed))
-		for i, item := range typed {
-			value, err := attributeValue(item)
-			if err != nil {
-				return cty.NilVal, err
-			}
-			values[i] = value
-		}
-		return cty.TupleVal(values), nil
-	case map[string]any:
-		values := make(map[string]cty.Value, len(typed))
-		for name, item := range typed {
-			value, err := attributeValue(item)
-			if err != nil {
-				return cty.NilVal, err
-			}
-			values[name] = value
-		}
-		return cty.ObjectVal(values), nil
-	default:
-		return cty.NilVal, fmt.Errorf("unsupported JSON value %T", value)
+	if !logicalIDPattern.MatchString(text) {
+		return "", false, fmt.Errorf("invalid $var %q: expected a variable identifier", text)
 	}
+	return text, true, nil
 }
 
-func mapsKeys(values map[string]any) func(func(string) bool) {
-	return func(yield func(string) bool) {
-		keys := make([]string, 0, len(values))
-		for key := range values {
-			keys = append(keys, key)
-		}
-		slices.Sort(keys)
-		for _, key := range keys {
-			if !yield(key) {
-				return
-			}
+func parseReferenceObject(value any, marker string) (string, bool, error) {
+	object, ok := value.(map[string]any)
+	if !ok {
+		return "", false, nil
+	}
+	raw, found := object[marker]
+	if !found {
+		return "", false, nil
+	}
+	if len(object) != 1 {
+		return "", false, fmt.Errorf("invalid %s: expected only the %s member", marker, marker)
+	}
+	text, ok := raw.(string)
+	if !ok {
+		return "", false, fmt.Errorf("invalid %s: expected a string value", marker)
+	}
+	return text, true, nil
+}
+
+func (spec resolvedSpec) resourceByID(id string) Resource {
+	for _, resource := range spec.Resources {
+		if resource.LogicalID == id {
+			return resource
 		}
 	}
+	return Resource{}
 }

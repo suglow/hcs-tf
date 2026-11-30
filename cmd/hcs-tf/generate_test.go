@@ -198,7 +198,7 @@ func TestGenerateRejectsInvalidSpecBeforeCreatingOutput(t *testing.T) {
 		{
 			name:      "unknown attribute",
 			resources: `[{"logical_id":"network","type":"hcs_vpc","arguments":{"name":"network","cidr":"10.90.0.0/16","namo":"typo"}}]`,
-			detail:    "namo is not a top-level attribute",
+			detail:    "namo is not a schema attribute",
 		},
 		{
 			name:      "missing required attribute",
@@ -226,6 +226,26 @@ func TestGenerateRejectsInvalidSpecBeforeCreatingOutput(t *testing.T) {
 			resources: "[" + `{"logical_id":"network","type":"hcs_vpc","arguments":{"name":"network","cidr":"10.90.0.0/16"}},` +
 				`{"logical_id":"subnet","type":"hcs_vpc_subnet","arguments":{"name":"subnet","cidr":"10.90.1.0/24","gateway_ip":"10.90.1.1","vpc_id":{"$ref":17}}}` + "]",
 			detail: "invalid $ref",
+		},
+		{
+			name:      "unknown variable",
+			resources: `[{"logical_id":"network","type":"hcs_vpc","arguments":{"name":{"$var":"missing"},"cidr":"10.90.0.0/16"}}]`,
+			detail:    "unknown variable",
+		},
+		{
+			name:      "unknown block",
+			resources: `[{"logical_id":"network","type":"hcs_vpc","arguments":{"name":"network","cidr":"10.90.0.0/16"},"blocks":{"not_a_block":[]}}]`,
+			detail:    "not_a_block is not a top-level block",
+		},
+		{
+			name:      "missing required block",
+			resources: `[{"logical_id":"server","type":"hcs_ecs_compute_instance","arguments":{"name":"server"}}]`,
+			detail:    "blocks.network requires at least 1",
+		},
+		{
+			name:      "unknown nested attribute",
+			resources: `[{"logical_id":"server","type":"hcs_ecs_compute_instance","arguments":{"name":"server"},"blocks":{"network":[{"uui":"misspelled"}]}}]`,
+			detail:    "uui is not a schema attribute",
 		},
 	}
 	for _, tc := range tests {
