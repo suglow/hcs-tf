@@ -4,10 +4,13 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"strings"
 	"time"
 )
 
@@ -16,6 +19,49 @@ func (r *report) fail(err error, code int) int {
 	r.Detail = err.Error()
 	return code
 }
+
+func terraformFailureExitCode(stage string, output []byte, err error) int {
+	if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) || errors.Is(err, exec.ErrNotFound) {
+		return 2
+	}
+
+	errText := ""
+	if err != nil {
+		errText = err.Error()
+	}
+	launchFailure := strings.ToLower(errText)
+	if !strings.Contains(launchFailure, "exit status") &&
+		(strings.Contains(launchFailure, "executable file not found") ||
+			strings.Contains(launchFailure, "failed to start") ||
+			strings.Contains(launchFailure, "no such file or directory") ||
+			strings.Contains(launchFailure, "permission denied")) {
+		return 2
+	}
+
+	diagnostic := strings.ToLower(string(output) + "\n" + errText)
+	for _, marker := range []string{
+		"failed to load plugin schemas",
+		"failed to retrieve schema from provider",
+		"plugin did not respond",
+		"plugin encountered an error",
+		"provider process",
+		"provider plugin",
+		"error while launching plugin",
+		"provider server",
+	} {
+		if strings.Contains(diagnostic, marker) {
+			return 2
+		}
+	}
+
+	switch stage {
+	case "fmt", "init", "validate", "test":
+		return 1
+	default:
+		return 2
+	}
+}
+
 func validateProject(root, project, output string, r *report) (code int) {
 	r.Stage = "workspace"
 	if output == "" {
@@ -88,27 +134,28 @@ func validateProject(root, project, output string, r *report) (code int) {
 			}
 			if err = json.Unmarshal(data, &v); err != nil {
 				if execErr != nil {
-					return r.fail(execErr, 2)
+					return r.fail(execErr, terraformFailureExitCode(r.Stage, data, execErr))
 				}
 				return r.fail(err, 2)
 			}
 			r.Diagnostics = v.Diagnostics
 			if !v.Valid {
-				return r.fail(fmt.Errorf("Terraform validation failed"), 1)
+				failure := execErr
+				if failure == nil {
+					failure = fmt.Errorf("Terraform validation failed")
+				}
+				return r.fail(failure, terraformFailureExitCode(r.Stage, data, execErr))
 			}
 		case "test":
 			if err = readTestEvents(data, r); err != nil {
 				if execErr != nil {
-					return r.fail(execErr, 1)
+					return r.fail(execErr, terraformFailureExitCode(r.Stage, data, execErr))
 				}
 				return r.fail(err, 1)
 			}
 		}
 		if execErr != nil {
-			if r.Stage == "init" {
-				return r.fail(execErr, 2)
-			}
-			return r.fail(execErr, 1)
+			return r.fail(execErr, terraformFailureExitCode(r.Stage, data, execErr))
 		}
 	}
 	r.Status = "passed"
