@@ -75,10 +75,21 @@ type reference struct {
 	attribute string
 }
 
+type assertionKind int
+
+const (
+	assertionReference assertionKind = iota
+	assertionVariable
+	assertionLiteral
+)
+
 type assertion struct {
 	resource        Resource
 	path            []pathPart
+	kind            assertionKind
 	reference       reference
+	variable        string
+	literal         any
 	collection      bool
 	collectionCount int
 }
@@ -304,7 +315,12 @@ func collectValueAssertions(resource Resource, path []pathPart, value any, varia
 		if problems := validateReference(ref, resources, schemas); len(problems) != 0 {
 			return nil, errors.Join(problems...)
 		}
-		return []assertion{{resource: resource, path: path, reference: ref}}, nil
+		return []assertion{{
+			resource:  resource,
+			path:      path,
+			kind:      assertionReference,
+			reference: ref,
+		}}, nil
 	}
 	switch typed := value.(type) {
 	case map[string]any:
@@ -321,6 +337,22 @@ func collectValueAssertions(resource Resource, path []pathPart, value any, varia
 	case []any:
 		var assertions []assertion
 		for i, item := range typed {
+			if name, ok, err := parseVariable(item); err != nil {
+				return nil, fmt.Errorf("item %d: %w", i, err)
+			} else if ok {
+				if _, exists := variables[name]; !exists {
+					return nil, fmt.Errorf("item %d: reference to unknown variable %q", i, name)
+				}
+				assertions = append(assertions, assertion{
+					resource:        resource,
+					path:            path,
+					kind:            assertionVariable,
+					variable:        name,
+					collection:      true,
+					collectionCount: len(typed),
+				})
+				continue
+			}
 			if ref, ok, err := parseReference(item); err != nil {
 				return nil, fmt.Errorf("item %d: %w", i, err)
 			} else if ok {
@@ -330,7 +362,20 @@ func collectValueAssertions(resource Resource, path []pathPart, value any, varia
 				assertions = append(assertions, assertion{
 					resource:        resource,
 					path:            path,
+					kind:            assertionReference,
 					reference:       ref,
+					collection:      true,
+					collectionCount: len(typed),
+				})
+				continue
+			}
+			switch item.(type) {
+			case nil, string, json.Number, bool:
+				assertions = append(assertions, assertion{
+					resource:        resource,
+					path:            path,
+					kind:            assertionLiteral,
+					literal:         item,
 					collection:      true,
 					collectionCount: len(typed),
 				})

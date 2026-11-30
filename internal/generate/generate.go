@@ -67,7 +67,11 @@ func Generate(c catalog.Catalog, spec Spec, output string) (Report, error) {
 	if err != nil {
 		return report, err
 	}
-	test := hclwrite.Format([]byte(renderTest(resolved)))
+	renderedTest, err := renderTest(resolved)
+	if err != nil {
+		return Report{}, err
+	}
+	test := hclwrite.Format([]byte(renderedTest))
 	report = Report{
 		SchemaVersion:  SchemaVersion,
 		Name:           resolved.Name,
@@ -224,7 +228,7 @@ func rawExpressionTokens(expression string) hclwrite.Tokens {
 	return hclwrite.Tokens{{Type: hclsyntax.TokenIdent, Bytes: []byte(expression)}}
 }
 
-func renderTest(spec resolvedSpec) string {
+func renderTest(spec resolvedSpec) (string, error) {
 	var out strings.Builder
 	out.WriteString("mock_provider \"hcs\" {\n  override_during = plan\n}\n\n")
 	out.WriteString("run \"mock_plan\" {\n  command = plan\n")
@@ -255,19 +259,47 @@ func renderTest(spec resolvedSpec) string {
 		for index < len(spec.assertions) &&
 			spec.assertions[index].collection &&
 			renderPath(spec.assertions[index].path) == expression {
-			expected = append(expected, mockID(spec.assertions[index].reference.resource))
+			value, err := renderCollectionMember(spec.assertions[index])
+			if err != nil {
+				return "", err
+			}
+			expected = append(expected, value)
 			index++
 		}
 		conditions = append(conditions, fmt.Sprintf("length(%s) == %d", expression, assertion.collectionCount))
 		for _, id := range expected {
-			conditions = append(conditions, fmt.Sprintf("contains(%s, %q)", expression, id))
+			conditions = append(conditions, fmt.Sprintf("contains(%s, %s)", expression, id))
 		}
 		fmt.Fprintf(&out, "\n  assert {\n    condition     = %s\n    error_message = %q\n  }\n",
 			strings.Join(conditions, " && "),
 			fmt.Sprintf("%s must contain exactly %d requested element(s).", expression, assertion.collectionCount))
 	}
 	out.WriteString("}\n")
-	return out.String()
+	return out.String(), nil
+}
+
+func renderCollectionMember(assertion assertion) (string, error) {
+	switch assertion.kind {
+	case assertionReference:
+		return strconv.Quote(mockID(assertion.reference.resource)), nil
+	case assertionVariable:
+		return "var." + assertion.variable, nil
+	case assertionLiteral:
+		switch value := assertion.literal.(type) {
+		case string:
+			return strconv.Quote(value), nil
+		case json.Number:
+			return value.String(), nil
+		case bool:
+			return strconv.FormatBool(value), nil
+		case nil:
+			return "null", nil
+		default:
+			return "", fmt.Errorf("unsupported collection literal %T", value)
+		}
+	default:
+		return "", fmt.Errorf("unsupported collection assertion kind %d", assertion.kind)
+	}
 }
 
 func renderPath(path []pathPart) string {
