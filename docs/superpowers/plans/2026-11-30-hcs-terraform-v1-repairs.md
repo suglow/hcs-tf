@@ -14,17 +14,17 @@
 
 ## 修复与回归
 
-- [ ] **1 · P1 · 检出错误的 ECS 安全组成员。** 在 `cmd/hcs-tf/generate_ecs_test.go` 增加混合成员用例。输入一个由本工程创建的安全组和一个租户已有安全组，仅在生成的 `main.tf` 中把后者替换为另一个合法 ID，保留原始 spec 和测试。先复现错误工程通过，再改 `internal/generate/spec.go` 和 `internal/generate/generate.go`，让断言覆盖该集合中由 `$ref`、固定 ID 和 `$var` 指定的成员。期望值从 spec 及测试变量构造。正确工程、无序集合的等价重排应通过，等长替换、增删成员应在 `stage=test` 返回 1。保留已有错连子网和安全组规则的负例。建议提交 `fix: verify all requested ECS security group IDs`。
+- [x] **1 · P1 · 检出错误的 ECS 安全组成员。** 在 `cmd/hcs-tf/generate_ecs_test.go` 增加混合成员用例。输入一个由本工程创建的安全组和一个租户已有安全组，仅在生成的 `main.tf` 中把后者替换为另一个合法 ID，保留原始 spec 和测试。先复现错误工程通过，再改 `internal/generate/spec.go` 和 `internal/generate/generate.go`，让断言覆盖该集合中由 `$ref`、固定 ID 和 `$var` 指定的成员。期望值从 spec 及测试变量构造。正确工程、无序集合的等价重排应通过，等长替换、增删成员应在 `stage=test` 返回 1。保留已有错连子网和安全组规则的负例。建议提交 `fix: verify all requested ECS security group IDs`。
 
-- [ ] **2 · P1 · 交付 Windows/Linux 共用的 Provider 锁文件。** 在 `internal/release/release_test.go`、`cmd/hcs-tf/generate_test.go` 和 `cmd/hcs-tf/validate_test.go` 先验证当前包与生成工程缺少 `.terraform.lock.hcl`，已有工程的锁也未被校验副本读取。由发布端用已验签的 HCS 2.4.29 两平台校验和准备同一份锁。修改 `internal/release/release.go`、工程生成入口和 `cmd/hcs-tf/preflight.go`、`validate.go`，使包和新工程携带锁，校验副本优先使用工程已有锁，无锁的旧工程可使用包内锁。验收时把同一工程带到 Windows 和 WSL，分别从本地镜像执行只读锁初始化及 mock plan，前后比对锁摘要。已有锁冲突时保留原件并报错。建议提交 `fix: ship and honor a cross-platform provider lock`。
+- [x] **2 · P1 · 交付 Windows/Linux 共用的 Provider 锁文件。** 在 `internal/release/release_test.go`、`cmd/hcs-tf/generate_test.go` 和 `cmd/hcs-tf/validate_test.go` 先验证当前包与生成工程缺少 `.terraform.lock.hcl`，已有工程的锁也未被校验副本读取。由发布端用已验签的 HCS 2.4.29 两平台校验和准备同一份锁。修改 `internal/release/release.go`、工程生成入口和 `cmd/hcs-tf/preflight.go`、`validate.go`，使包和新工程携带锁，校验副本优先使用工程已有锁，无锁的旧工程可使用包内锁。验收时把同一工程带到 Windows 和 WSL，分别从本地镜像执行只读锁初始化及 mock plan，前后比对锁摘要。已有锁冲突时保留原件并报错。建议提交 `fix: ship and honor a cross-platform provider lock`。
 
-- [ ] **3 · P2 · 区分 Provider 运行故障与工程错误。** 在 `cmd/hcs-tf/validate_test.go` 增加诊断分类对照，并保留 Windows 回环受限时真实 Provider 的输出作为回归输入。修改 `cmd/hcs-tf/validate.go` 的错误分类，使插件启动、通信失败及超时返回 2，工程字段错误和断言失败返回 1。用同一合法工程在回环受限和可用条件下复核，后者应返回 0。所有失败均保留原始诊断及失败阶段。建议提交 `fix: distinguish provider runtime failures from project errors`。
+- [x] **3 · P2 · 区分 Provider 运行故障与工程错误。** 在 `cmd/hcs-tf/validate_test.go` 增加诊断分类对照，并保留 Windows 回环受限时真实 Provider 的输出作为回归输入。修改 `cmd/hcs-tf/validate.go` 的错误分类，使插件启动、通信失败及超时返回 2，工程字段错误和断言失败返回 1。用同一合法工程在回环受限和可用条件下复核，后者应返回 0。所有失败均保留原始诊断及失败阶段。建议提交 `fix: distinguish provider runtime failures from project errors`。
 
-- [ ] **4 · P2 · 补齐可独立审阅的验证报告。** 在 `cmd/hcs-tf/validate_test.go` 先对成功、预检失败、Provider 故障和断言失败读取持久化 JSON。修改 `cmd/hcs-tf/main.go` 的报告结构和 `validate.go` 的阶段记录，保留已有字段，增加本次 `run_id`、CLI/Terraform/Provider 版本、平台及有序阶段结果。报告须显示执行到哪一步、失败原因和对应阶段输出，保留上游提供的文件位置和资源地址。两个并行工程应生成不同运行 ID 与报告路径。Agent 的修复轮数及每轮 spec 改动在交付摘要记录。建议提交 `feat: include versions and stage history in validation reports`。
+- [x] **4 · P2 · 补齐可独立审阅的验证报告。** 在 `cmd/hcs-tf/validate_test.go` 先对成功、预检失败、Provider 故障和断言失败读取持久化 JSON。修改 `cmd/hcs-tf/main.go` 的报告结构和 `validate.go` 的阶段记录，保留已有字段，增加本次 `run_id`、CLI/Terraform/Provider 版本、平台及有序阶段结果。报告须显示执行到哪一步、失败原因和对应阶段输出，保留上游提供的文件位置和资源地址。两个并行工程应生成不同运行 ID 与报告路径。Agent 的修复轮数及每轮 spec 改动在交付摘要记录。建议提交 `feat: include versions and stage history in validation reports`。
 
-- [ ] **5 · P2 · 从发布包布局自动定位根目录。** 为 `doctor`、`catalog`、`generate`、`validate` 共享包定位逻辑，涉及 `cmd/hcs-tf/main.go`、`runtime.go`、`catalog.go` 和 `generate.go`。先用解压包从无关工作目录执行上述命令并省略 `--bundle`，复现错误路径。显式参数始终优先，包括显式传错时的错误；默认值根据可执行文件和受支持的包布局定位。验收覆盖路径含空格和中文、只读包目录、显式开发目录以及缺失清单，所有输出落在独立可写目录。建议提交 `fix: resolve bundle root from packaged executable`。
+- [x] **5 · P2 · 从发布包布局自动定位根目录。** 为 `doctor`、`catalog`、`generate`、`validate` 共享包定位逻辑，涉及 `cmd/hcs-tf/main.go`、`runtime.go`、`catalog.go` 和 `generate.go`。先用解压包从无关工作目录执行上述命令并省略 `--bundle`，复现错误路径。显式参数始终优先，包括显式传错时的错误；默认值根据可执行文件和受支持的包布局定位。验收覆盖路径含空格和中文、只读包目录、显式开发目录以及缺失清单，所有输出落在独立可写目录。建议提交 `fix: resolve bundle root from packaged executable`。
 
-- [ ] **6 · P2 · 修正 SBOM 中的许可证路径。** 将回归入口从源码树移到实际归档。先遍历 Windows ZIP、Linux ZIP 和 Linux tar.gz 内 SBOM 的每条 `license-file`，按包根路径读取对应文件；m4i 的两个 ZIP 各有 388 条失配。更新 `m0-poc/bundle/licenses/third-party/sbom.json` 的定位值和相应生成来源、`internal/release/release_test.go` 的断言，按包内实际布局生成 `bundle/licenses/...`。验收要求每条引用都在对应归档中唯一解析，且原文字节与获审计来源一致。建议提交 `fix: resolve SBOM license files inside release archives`。
+- [x] **6 · P2 · 修正 SBOM 中的许可证路径。** 将回归入口从源码树移到实际归档。先遍历 Windows ZIP、Linux ZIP 和 Linux tar.gz 内 SBOM 的每条 `license-file`，按包根路径读取对应文件；m4i 的两个 ZIP 各有 388 条失配。更新 `m0-poc/bundle/licenses/third-party/sbom.json` 的定位值和相应生成来源、`internal/release/release_test.go` 的断言，按包内实际布局生成 `bundle/licenses/...`。验收要求每条引用都在对应归档中唯一解析，且原文字节与获审计来源一致。建议提交 `fix: resolve SBOM license files inside release archives`。
 
 ## 新候选包验收
 

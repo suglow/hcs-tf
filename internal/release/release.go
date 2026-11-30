@@ -13,6 +13,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -20,7 +21,10 @@ import (
 	"time"
 )
 
-const manifestSchemaVersion = 1
+const (
+	manifestSchemaVersion = 1
+	sbomArchivePath       = "bundle/licenses/third-party/sbom.json"
+)
 
 var safeVersionPattern = regexp.MustCompile(`^[0-9A-Za-z][0-9A-Za-z._-]*$`)
 var fixedArchiveTime = time.Date(1980, 1, 1, 0, 0, 0, 0, time.UTC)
@@ -102,6 +106,9 @@ func Build(options Options) (Result, error) {
 	}
 	files, err := collectFiles(workspace, options.Platform, versions)
 	if err != nil {
+		return result, err
+	}
+	if err := validateSBOMLicenseReferences(files); err != nil {
 		return result, err
 	}
 	manifest := Manifest{
@@ -364,6 +371,74 @@ func digestFileOrData(file archiveFile) (string, error) {
 		return "", err
 	}
 	return hex.EncodeToString(hash.Sum(nil)), nil
+}
+
+func validateSBOMLicenseReferences(files []archiveFile) error {
+	targets := make(map[string]archiveFile, len(files))
+	for _, file := range files {
+		if _, exists := targets[file.target]; exists {
+			return fmt.Errorf("archive contains duplicate target %s", file.target)
+		}
+		targets[file.target] = file
+	}
+	sbomFile, exists := targets[sbomArchivePath]
+	if !exists {
+		return fmt.Errorf("release is missing %s", sbomArchivePath)
+	}
+	var sbomData []byte
+	var err error
+	if sbomFile.data != nil {
+		sbomData = sbomFile.data
+	} else {
+		sbomData, err = os.ReadFile(sbomFile.source)
+		if err != nil {
+			return fmt.Errorf("read %s: %w", sbomArchivePath, err)
+		}
+	}
+	var document struct {
+		Packages []struct {
+			Name         string `json:"name"`
+			ExternalRefs []struct {
+				Type    string `json:"referenceType"`
+				Locator string `json:"referenceLocator"`
+			} `json:"externalRefs"`
+		} `json:"packages"`
+	}
+	if err := json.Unmarshal(sbomData, &document); err != nil {
+		return fmt.Errorf("parse %s: %w", sbomArchivePath, err)
+	}
+	var problems []string
+	for _, component := range document.Packages {
+		for _, reference := range component.ExternalRefs {
+			if reference.Type != "license-file" {
+				continue
+			}
+			locator := reference.Locator
+			if locator == "" || strings.Contains(locator, "\\") || path.IsAbs(locator) ||
+				path.Clean(locator) != locator || locator == ".." || strings.HasPrefix(locator, "../") {
+				problems = append(problems, fmt.Sprintf("%s has unsafe license-file locator %q", component.Name, locator))
+				continue
+			}
+			if _, ok := targets[locator]; !ok {
+				problems = append(problems, fmt.Sprintf("%s has license-file locator outside archive %q", component.Name, locator))
+			}
+		}
+	}
+	if len(problems) == 0 {
+		return nil
+	}
+	const displayedProblems = 10
+	shown := problems
+	remaining := 0
+	if len(shown) > displayedProblems {
+		remaining = len(shown) - displayedProblems
+		shown = shown[:displayedProblems]
+	}
+	message := strings.Join(shown, "; ")
+	if remaining != 0 {
+		message += fmt.Sprintf("; and %d more", remaining)
+	}
+	return fmt.Errorf("SBOM has %d invalid license-file references: %s", len(problems), message)
 }
 
 func writeArchive(path string, files []archiveFile) error {

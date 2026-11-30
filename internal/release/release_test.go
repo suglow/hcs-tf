@@ -3,6 +3,7 @@ package release
 import (
 	"archive/tar"
 	"archive/zip"
+	"bytes"
 	"compress/gzip"
 	"crypto/sha256"
 	"encoding/binary"
@@ -10,6 +11,7 @@ import (
 	"encoding/json"
 	"io"
 	"os"
+	"path"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -97,6 +99,247 @@ func writeReleaseFixture(t *testing.T) string {
 		t.Fatal(err)
 	}
 	return root
+}
+
+func writeFixtureSBOM(t *testing.T, workspace, locator string) {
+	t.Helper()
+	document := map[string]any{
+		"spdxVersion": "SPDX-2.3",
+		"packages": []any{
+			map[string]any{
+				"name": "example",
+				"externalRefs": []any{
+					map[string]any{
+						"referenceType":    "license-file",
+						"referenceLocator": locator,
+					},
+				},
+			},
+		},
+	}
+	data, err := json.Marshal(document)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = os.WriteFile(filepath.Join(workspace, "m0-poc", "bundle", "licenses", "third-party", "sbom.json"), data, 0600); err != nil {
+		t.Fatal(err)
+	}
+	licensePath := filepath.Join(workspace, "m0-poc", "bundle", "licenses", "third-party", "components", "example", "LICENSE")
+	if err = os.MkdirAll(filepath.Dir(licensePath), 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err = os.WriteFile(licensePath, []byte("fixture license\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+}
+
+type archiveInventory struct {
+	Members  map[string]bool
+	Evidence map[string][]byte
+}
+
+func readArchiveInventory(t *testing.T, archivePath string) archiveInventory {
+	t.Helper()
+	inventory := archiveInventory{
+		Members:  map[string]bool{},
+		Evidence: map[string][]byte{},
+	}
+	add := func(name, memberType string, data []byte) {
+		if memberType != "file" {
+			return
+		}
+		if inventory.Members[name] {
+			t.Fatalf("archive contains duplicate member %s", name)
+		}
+		inventory.Members[name] = true
+		if name == sbomArchivePath || strings.HasPrefix(name, "bundle/licenses/third-party/") {
+			inventory.Evidence[name] = append([]byte(nil), data...)
+		}
+	}
+	switch {
+	case strings.HasSuffix(archivePath, ".zip"):
+		archive, err := zip.OpenReader(archivePath)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer archive.Close()
+		for _, entry := range archive.File {
+			if !entry.FileInfo().Mode().IsRegular() {
+				continue
+			}
+			reader, err := entry.Open()
+			if err != nil {
+				t.Fatal(err)
+			}
+			data, err := io.ReadAll(reader)
+			reader.Close()
+			if err != nil {
+				t.Fatal(err)
+			}
+			add(entry.Name, "file", data)
+		}
+	case strings.HasSuffix(archivePath, ".tar.gz"):
+		file, err := os.Open(archivePath)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer file.Close()
+		gzipReader, err := gzip.NewReader(file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer gzipReader.Close()
+		reader := tar.NewReader(gzipReader)
+		for {
+			header, err := reader.Next()
+			if err == io.EOF {
+				break
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			if header.Typeflag != tar.TypeReg {
+				continue
+			}
+			data, err := io.ReadAll(reader)
+			if err != nil {
+				t.Fatal(err)
+			}
+			add(header.Name, "file", data)
+		}
+	default:
+		t.Fatalf("unsupported archive %s", archivePath)
+	}
+	return inventory
+}
+
+type sbomAudit struct {
+	References int
+	Resolved   int
+	Problems   []string
+}
+
+func auditArchiveSBOM(t *testing.T, archivePath, sourceRoot string) sbomAudit {
+	t.Helper()
+	inventory := readArchiveInventory(t, archivePath)
+	data, ok := inventory.Evidence[sbomArchivePath]
+	if !ok {
+		t.Fatalf("%s is missing %s", archivePath, sbomArchivePath)
+	}
+	var document struct {
+		Packages []struct {
+			Name         string `json:"name"`
+			ExternalRefs []struct {
+				Type    string `json:"referenceType"`
+				Locator string `json:"referenceLocator"`
+			} `json:"externalRefs"`
+		} `json:"packages"`
+	}
+	if err := json.Unmarshal(data, &document); err != nil {
+		t.Fatal(err)
+	}
+	var result sbomAudit
+	for _, component := range document.Packages {
+		for _, reference := range component.ExternalRefs {
+			if reference.Type != "license-file" {
+				continue
+			}
+			result.References++
+			locator := reference.Locator
+			if locator == "" || strings.Contains(locator, "\\") || path.IsAbs(locator) ||
+				path.Clean(locator) != locator || locator == ".." || strings.HasPrefix(locator, "../") {
+				result.Problems = append(result.Problems, component.Name+" has unsafe locator "+locator)
+				continue
+			}
+			archiveData, exists := inventory.Evidence[locator]
+			if !exists {
+				result.Problems = append(result.Problems, component.Name+" has unresolved "+locator)
+				continue
+			}
+			if sourceRoot != "" {
+				sourceData, err := os.ReadFile(filepath.Join(sourceRoot, filepath.FromSlash(locator)))
+				if err != nil {
+					result.Problems = append(result.Problems, component.Name+" has no audited source for "+locator+": "+err.Error())
+					continue
+				}
+				if !bytes.Equal(archiveData, sourceData) {
+					result.Problems = append(result.Problems, component.Name+" has mismatched bytes for "+locator)
+					continue
+				}
+			}
+			result.Resolved++
+		}
+	}
+	return result
+}
+
+func TestBuildRejectsSBOMLicenseReferenceOutsideArchive(t *testing.T) {
+	workspace := writeReleaseFixture(t)
+	writeFixtureSBOM(t, workspace, "m0-poc/bundle/licenses/third-party/components/example/LICENSE")
+	_, err := Build(Options{
+		Workspace: workspace,
+		OutputDir: filepath.Join(t.TempDir(), "release"),
+		Platform:  "linux_amd64",
+		Version:   "0.1.0-test",
+	})
+	if err == nil || !strings.Contains(err.Error(), "license-file") ||
+		!strings.Contains(err.Error(), "m0-poc/bundle/licenses") {
+		t.Fatalf("expected an archive-local SBOM reference error, got %v", err)
+	}
+}
+
+func TestBuiltArchivesResolveEverySBOMLicenseFile(t *testing.T) {
+	workspace := writeReleaseFixture(t)
+	writeFixtureSBOM(t, workspace, "bundle/licenses/third-party/components/example/LICENSE")
+	for _, platform := range []string{"windows_amd64", "linux_amd64"} {
+		result, err := Build(Options{
+			Workspace: workspace,
+			OutputDir: filepath.Join(t.TempDir(), platform),
+			Platform:  platform,
+			Version:   "0.1.0-test",
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		archives := []string{result.Archive}
+		if platform == "linux_amd64" {
+			archives = append(archives, strings.TrimSuffix(result.Archive, ".zip")+".tar.gz")
+		}
+		for _, archive := range archives {
+			audit := auditArchiveSBOM(t, archive, filepath.Join(workspace, "m0-poc"))
+			if audit.References != 1 || audit.Resolved != 1 || len(audit.Problems) != 0 {
+				t.Fatalf("%s: references=%d resolved=%d problems=%v", archive, audit.References, audit.Resolved, audit.Problems)
+			}
+		}
+	}
+}
+
+func TestExistingReleaseArchivesResolveEverySBOMLicenseFile(t *testing.T) {
+	directory := os.Getenv("HCS_TF_TEST_RELEASE_DIR")
+	if directory == "" {
+		t.Skip("set HCS_TF_TEST_RELEASE_DIR to verify built release archives")
+	}
+	var archives []string
+	for _, pattern := range []string{"*_windows_amd64.zip", "*_linux_amd64.zip", "*_linux_amd64.tar.gz"} {
+		matches, err := filepath.Glob(filepath.Join(directory, pattern))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(matches) != 1 {
+			t.Fatalf("%s matched %d archives for %s", directory, len(matches), pattern)
+		}
+		archives = append(archives, matches[0])
+	}
+	for _, archive := range archives {
+		audit := auditArchiveSBOM(t, archive, filepath.Join("..", "..", "m0-poc"))
+		if audit.References != 388 || audit.Resolved != 388 || len(audit.Problems) != 0 {
+			limit := len(audit.Problems)
+			if limit > 5 {
+				limit = 5
+			}
+			t.Errorf("%s: references=%d resolved=%d problems=%d first=%v", archive, audit.References, audit.Resolved, len(audit.Problems), audit.Problems[:limit])
+		}
+	}
 }
 
 func TestBuildCreatesSelfContainedPlatformArchive(t *testing.T) {
@@ -276,7 +519,8 @@ func TestBuildPackagesThirdPartyLicenseEvidence(t *testing.T) {
 }
 
 func TestRepositoryThirdPartyEvidenceCoversBothBundledRuntimes(t *testing.T) {
-	evidenceRoot := filepath.Join("..", "..", "m0-poc", "bundle", "licenses", "third-party")
+	sourceRoot := filepath.Join("..", "..", "m0-poc")
+	evidenceRoot := filepath.Join(sourceRoot, "bundle", "licenses", "third-party")
 	sbomData, err := os.ReadFile(filepath.Join(evidenceRoot, "sbom.json"))
 	if err != nil {
 		t.Fatal(err)
@@ -311,7 +555,11 @@ func TestRepositoryThirdPartyEvidenceCoversBothBundledRuntimes(t *testing.T) {
 			if reference.ReferenceType != "license-file" {
 				continue
 			}
-			evidencePath := filepath.Join("..", "..", reference.Locator)
+			if strings.HasPrefix(reference.Locator, "m0-poc/") {
+				t.Errorf("%s license file uses a source-tree locator instead of an archive-relative path: %s", component.Name, reference.Locator)
+				continue
+			}
+			evidencePath := filepath.Join(sourceRoot, filepath.FromSlash(reference.Locator))
 			info, err := os.Stat(evidencePath)
 			if err != nil {
 				t.Errorf("%s license file %s: %v", component.Name, reference.Locator, err)
