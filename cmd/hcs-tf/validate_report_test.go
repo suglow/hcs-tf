@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -180,6 +181,40 @@ func TestValidationReportPersistsSuccessfulStageHistory(t *testing.T) {
 	}
 	if string(data) != validateStage.Stdout {
 		t.Fatal("persisted validate output differs from the stage file")
+	}
+}
+
+func TestValidationReportPersistsPackageLocationFailure(t *testing.T) {
+	project := writeReportProject(t)
+	output := t.TempDir()
+	packageRoot := filepath.Join(t.TempDir(), "缺少 清单")
+	executable := packagedExecutable(packageRoot)
+	var reported bytes.Buffer
+	code := runWithExecutable([]string{
+		"validate",
+		"--project", project,
+		"--out", output,
+		"--json",
+	}, &reported, executable)
+	if code != 2 {
+		t.Fatalf("exit %d: %s", code, reported.String())
+	}
+	var result report
+	if err := json.Unmarshal(reported.Bytes(), &result); err != nil {
+		t.Fatal(err)
+	}
+	if result.RunID == "" || result.CLIVersion == "" || result.Platform == "" {
+		t.Fatalf("package location failure lost run metadata: %s", reported.String())
+	}
+	if result.Report == "" {
+		t.Fatalf("package location failure has no report path: %s", reported.String())
+	}
+	persisted := readPersistedValidationReport(t, result.Report)
+	assertReportMetadata(t, persisted)
+	if persisted.Stage != "workspace" || len(persisted.Stages) != 1 ||
+		persisted.Stages[0].Name != "workspace" || persisted.Stages[0].Status != "failed" ||
+		persisted.Stages[0].ExitCode != 2 {
+		t.Fatalf("package location failure stages: %+v", persisted)
 	}
 }
 

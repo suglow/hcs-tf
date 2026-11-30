@@ -108,17 +108,33 @@ func runWithExecutable(args []string, out io.Writer, executable string) int {
 		result.Detail = "invalid command arguments"
 		return 2
 	}
-	bundleRoot, err := resolveBundleRoot(executable, *root)
-	if err != nil {
-		result.Stage = "workspace"
-		result.Detail = err.Error()
-		return 2
-	}
-	if args[0] == "validate" {
+	validateCommand := args[0] == "validate"
+	if validateCommand {
 		if project == "" {
 			result.Detail = "--project is required"
 			return 2
 		}
+		if _, err := initializeValidationRun(output, &result); err != nil {
+			result.Stage = "workspace"
+			result.Detail = err.Error()
+			return 2
+		}
+	}
+	bundleRoot, err := resolveBundleRoot(executable, *root)
+	if err != nil {
+		result.Stage = "workspace"
+		result.Detail = err.Error()
+		if validateCommand {
+			stage := result.beginStage("workspace")
+			result.finishStage(stage, nil, nil, 2, err)
+			result.Status = "failed"
+			if reportErr := persistValidationReport(&result); reportErr != nil {
+				result.Detail = reportErr.Error()
+			}
+		}
+		return 2
+	}
+	if validateCommand {
 		return validateProject(bundleRoot, project, output, &result)
 	}
 	result.Stage = "integrity"

@@ -181,35 +181,17 @@ func validateProjectWithRuntime(
 	r *report,
 	loadRuntime func(string) (terraformRuntime, error),
 ) (code int) {
-	if err := initializeValidationReport(r); err != nil {
-		return r.fail(err, 2)
-	}
-	r.Stage = "workspace"
-	if output == "" {
-		output = os.TempDir()
-	}
-	output, err := filepath.Abs(output)
+	dir, err := initializeValidationRun(output, r)
 	if err != nil {
 		return r.fail(err, 2)
 	}
-	if err = os.MkdirAll(output, 0700); err != nil {
-		return r.fail(err, 2)
-	}
-	dir, err := os.MkdirTemp(output, "hcs-run-"+r.RunID+"-")
-	if err != nil {
-		return r.fail(err, 2)
-	}
-	r.Report = filepath.Join(dir, "report.json")
 	defer func() {
-		data, err := json.MarshalIndent(r, "", "  ")
-		if err == nil {
-			err = os.WriteFile(r.Report, data, 0600)
-		}
-		if err != nil {
+		if err := persistValidationReport(r); err != nil {
 			code = r.fail(err, 2)
 		}
 	}()
 
+	r.Stage = "workspace"
 	workspace := r.beginStage("workspace")
 	r.finishStage(workspace, nil, nil, 0, nil)
 
@@ -313,6 +295,42 @@ func validateProjectWithRuntime(
 	}
 	r.Status = "passed"
 	return 0
+}
+
+func initializeValidationRun(output string, r *report) (string, error) {
+	if err := initializeValidationReport(r); err != nil {
+		return "", err
+	}
+	if output == "" {
+		output = os.TempDir()
+	}
+	output, err := filepath.Abs(output)
+	if err != nil {
+		return "", err
+	}
+	if err := os.MkdirAll(output, 0700); err != nil {
+		return "", err
+	}
+	if r.Report != "" {
+		return filepath.Dir(r.Report), nil
+	}
+	dir, err := os.MkdirTemp(output, "hcs-run-"+r.RunID+"-")
+	if err != nil {
+		return "", err
+	}
+	r.Report = filepath.Join(dir, "report.json")
+	return dir, nil
+}
+
+func persistValidationReport(r *report) error {
+	if r.Report == "" {
+		return errors.New("validation report path is not initialized")
+	}
+	data, err := json.MarshalIndent(r, "", "  ")
+	if err != nil {
+		return err
+	}
+	return os.WriteFile(r.Report, data, 0600)
 }
 func readTestEvents(data []byte, r *report) error {
 	dec := json.NewDecoder(bytes.NewReader(data))
