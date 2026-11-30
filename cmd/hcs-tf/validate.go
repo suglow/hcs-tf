@@ -52,6 +52,9 @@ func validateProject(root, project, output string, r *report) (code int) {
 	if err != nil {
 		return r.fail(err, 1)
 	}
+	if err = stageProviderLock(root, project, work); err != nil {
+		return r.fail(err, 1)
+	}
 	r.Stage = "integrity"
 	rt, err := loadRuntime(root)
 	if err != nil {

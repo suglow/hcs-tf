@@ -70,3 +70,45 @@ func TestValidateActualProjects(t *testing.T) {
 		})
 	}
 }
+
+func TestValidateUsesTheProjectProviderLock(t *testing.T) {
+	root := os.Getenv("HCS_TF_TEST_PACKAGE")
+	if root == "" {
+		t.Skip("set HCS_TF_TEST_PACKAGE to run Terraform")
+	}
+	src := t.TempDir()
+	for _, name := range []string{"main.tf", "mock.tftest.hcl"} {
+		data, err := os.ReadFile(filepath.Join(root, "fixtures", "vpc", name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(src, name), data, 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	lock := []byte(`provider "registry.terraform.io/huaweicloud/hcs" {
+  version     = "9.9.9"
+  constraints = "9.9.9"
+  hashes = [
+    "h1:invalid-project-lock",
+  ]
+}
+`)
+	lockPath := filepath.Join(src, ".terraform.lock.hcl")
+	if err := os.WriteFile(lockPath, lock, 0600); err != nil {
+		t.Fatal(err)
+	}
+
+	var out bytes.Buffer
+	code := run([]string{"validate", "--bundle", root, "--project", src, "--out", t.TempDir(), "--json"}, &out)
+	if code == 0 {
+		t.Fatalf("validate ignored the project lock: %s", out.String())
+	}
+	after, err := os.ReadFile(lockPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(lock, after) {
+		t.Fatal("validate modified the input provider lock")
+	}
+}

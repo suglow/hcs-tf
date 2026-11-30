@@ -111,6 +111,20 @@ func TestGenerateCreatesReusableVPCSubnetProject(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(output, "generation-report.json")); err != nil {
 		t.Errorf("generation-report.json was not generated: %v", err)
 	}
+	lockData, err := os.ReadFile(filepath.Join(output, ".terraform.lock.hcl"))
+	if err != nil {
+		t.Fatalf("cross-platform Provider lock was not generated: %v", err)
+	}
+	for _, expected := range []string{
+		`provider "registry.terraform.io/huaweicloud/hcs"`,
+		`version     = "2.4.29"`,
+		`"h1:KBt9YkGTrDr6Xt4EV2vD1TK0KrG3O979BbIOcOSU5ys="`,
+		`"h1:yaFAI8Dd1RpRRJtqr8WkFFXy9EWH6fuZ+fvrKi6joRE="`,
+	} {
+		if !strings.Contains(string(lockData), expected) {
+			t.Errorf("generated lock is missing %q:\n%s", expected, lockData)
+		}
+	}
 }
 
 func TestGeneratedProjectRejectsWrongVPCAssociation(t *testing.T) {

@@ -188,6 +188,7 @@ func collectFiles(workspace, platform string, versions sourceManifest) ([]archiv
 		{source: filepath.Join(root, "bundle", "licenses", "hcs-LICENSE"), target: "bundle/licenses/hcs-LICENSE", mode: 0644},
 		{source: filepath.Join(root, "bundle", "licenses", "hcs-sdk-APACHE-LICENSE.txt"), target: "bundle/licenses/hcs-sdk-APACHE-LICENSE.txt", mode: 0644},
 		{source: filepath.Join(root, "manifests", "sources.json"), target: "manifests/sources.json", mode: 0644},
+		{source: filepath.Join(root, "manifests", "provider-lock.hcl"), target: "manifests/provider-lock.hcl", mode: 0644},
 		{source: filepath.Join(root, "manifests", "upstream", "terraform_1.17.1_SHA256SUMS"), target: "manifests/upstream/terraform_1.17.1_SHA256SUMS", mode: 0644},
 		{source: filepath.Join(root, "manifests", "upstream", "terraform_1.17.1_SHA256SUMS.sig"), target: "manifests/upstream/terraform_1.17.1_SHA256SUMS.sig", mode: 0644},
 		{source: filepath.Join(root, "manifests", "upstream", "terraform-provider-hcs_2.4.29_SHA256SUMS"), target: "manifests/upstream/terraform-provider-hcs_2.4.29_SHA256SUMS", mode: 0644},

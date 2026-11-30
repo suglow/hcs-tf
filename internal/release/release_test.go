@@ -38,6 +38,7 @@ func writeReleaseFixture(t *testing.T) string {
 		"m0-poc/bundle/licenses/third-party/THIRD_PARTY_NOTICES.md":                                                           "# third-party notices\n",
 		"m0-poc/bundle/licenses/third-party/sbom.json":                                                                        `{"schema_version":1}`,
 		"m0-poc/manifests/sources.json":                                                                                       `{"terraform_version":"1.17.1","hcs_provider_version":"2.4.29"}`,
+		"m0-poc/manifests/provider-lock.hcl":                                                                                  "provider \"registry.terraform.io/huaweicloud/hcs\" {}\n",
 		"m0-poc/manifests/runtime.sha256":                                                                                     "hash  bin/linux_amd64/terraform\nother  bin/windows_amd64/terraform.exe\nprovider  provider-mirror/registry.terraform.io/huaweicloud/hcs/terraform-provider-hcs_2.4.29_linux_amd64.zip\n",
 		"m0-poc/manifests/upstream/terraform_1.17.1_SHA256SUMS":                                                               "fixture-terraform-checksums\n",
 		"m0-poc/manifests/upstream/terraform_1.17.1_SHA256SUMS.sig":                                                           "fixture-terraform-signature\n",
@@ -134,6 +135,7 @@ func TestBuildCreatesSelfContainedPlatformArchive(t *testing.T) {
 		"bundle/catalog/providers-schema.json",
 		"bundle/licenses/hcs-LICENSE",
 		"manifests/sources.json",
+		"manifests/provider-lock.hcl",
 		"reports/license-report.md",
 		"release.json",
 	} {

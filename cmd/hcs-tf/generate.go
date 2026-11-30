@@ -46,7 +46,11 @@ func runGenerate(args []string, out io.Writer) int {
 	if err != nil {
 		return fail("spec", err, 1)
 	}
-	result, err := generate.Generate(c, spec, *output)
+	providerLock, err := readProviderLock(*root)
+	if err != nil {
+		return fail("catalog", err, 2)
+	}
+	result, err := generate.Generate(c, spec, *output, providerLock)
 	if err != nil {
 		return fail("generate", err, 1)
 	}

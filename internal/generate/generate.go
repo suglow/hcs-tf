@@ -42,7 +42,7 @@ type Report struct {
 	Variables      []string `json:"variables,omitempty"`
 }
 
-func Generate(c catalog.Catalog, spec Spec, output string) (Report, error) {
+func Generate(c catalog.Catalog, spec Spec, output string, providerLock []byte) (Report, error) {
 	var report Report
 	resolved, err := resolve(spec, c)
 	if err != nil {
@@ -90,6 +90,7 @@ func Generate(c catalog.Catalog, spec Spec, output string) (Report, error) {
 		return Report{}, err
 	}
 	files := map[string][]byte{
+		".terraform.lock.hcl":    providerLock,
 		"main.tf":                main,
 		"mock.tftest.hcl":        test,
 		"generation-report.json": append(reportData, '\n'),
