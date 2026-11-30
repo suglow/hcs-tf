@@ -355,7 +355,7 @@ func TestSkillReferenceExampleConnectsECSNetworkToSubnet(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	document := string(referenceData)
+	document := strings.ReplaceAll(string(referenceData), "\r\n", "\n")
 	start := strings.Index(document, "```json\n")
 	if start < 0 {
 		t.Fatal("spec reference has no JSON example")
