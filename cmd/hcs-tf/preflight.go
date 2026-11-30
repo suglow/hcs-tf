@@ -100,8 +100,16 @@ func checkTest(body *hclsyntax.Body) (int, error) {
 				return 0, fmt.Errorf("each run must explicitly plan with the default mock")
 			}
 			for _, nested := range b.Body.Blocks {
-				if nested.Type != "assert" && nested.Type != "variables" {
+				if nested.Type != "assert" && nested.Type != "variables" &&
+					nested.Type != "override_resource" && nested.Type != "override_data" {
 					return 0, fmt.Errorf("unsupported run block %s", nested.Type)
+				}
+				if nested.Type == "override_resource" || nested.Type == "override_data" {
+					during := nested.Body.Attributes["override_during"]
+					if during == nil || hcl.ExprAsKeyword(during.Expr) != "plan" ||
+						nested.Body.Attributes["target"] == nil || nested.Body.Attributes["values"] == nil {
+						return 0, fmt.Errorf("%s must target a value and override during plan", nested.Type)
+					}
 				}
 			}
 			runs++

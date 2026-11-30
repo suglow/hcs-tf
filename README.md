@@ -1,6 +1,6 @@
 # HCS Terraform Skill
 
-当前开发迭代提供原生 `hcs-tf` 验证器。交付目标为 Linux AMD64 和 Windows AMD64。支持的工具组合为 Terraform 1.17.1 和华为 HCS Provider 2.4.29。
+当前开发迭代提供原生 `hcs-tf` 验证器、固定版本目录查询，以及基于版本化 `spec.json` 的 Terraform 工程生成。交付目标为 Linux AMD64 和 Windows AMD64。支持的工具组合为 Terraform 1.17.1 和华为 HCS Provider 2.4.29。
 
 ## 开发与运行
 
@@ -11,6 +11,8 @@
 ```powershell
 go build -o ./dist/hcs-tf.exe ./cmd/hcs-tf
 ./dist/hcs-tf.exe doctor --bundle ./m0-poc --json
+./dist/hcs-tf.exe generate --bundle ./m0-poc --spec ./examples/spec-v1-vpc-subnet.json --out ./runs/vpc-subnet --json
+./dist/hcs-tf.exe validate --bundle ./m0-poc --project ./runs/vpc-subnet --out ./runs --json
 ./dist/hcs-tf.exe validate --bundle ./m0-poc --project ./m0-poc/fixtures/subnet --out ./runs --json
 ```
 
@@ -20,6 +22,8 @@ Linux 对应命令为：
 go build -o ./dist/hcs-tf ./cmd/hcs-tf
 chmod +x ./m0-poc/bundle/bin/linux_amd64/terraform
 ./dist/hcs-tf doctor --bundle ./m0-poc --json
+./dist/hcs-tf generate --bundle ./m0-poc --spec ./examples/spec-v1-vpc-subnet.json --out ./runs/vpc-subnet --json
+./dist/hcs-tf validate --bundle ./m0-poc --project ./runs/vpc-subnet --out ./runs --json
 ./dist/hcs-tf validate --bundle ./m0-poc --project ./m0-poc/fixtures/subnet --out ./runs --json
 ```
 
@@ -54,6 +58,41 @@ go vet ./...
 ```
 
 未设置 `HCS_TF_TEST_PACKAGE` 时，测试框架会标记真实 Terraform 集成用例为跳过。迭代验收应检查详细输出并运行集成用例。
+
+## 生成工程
+
+`generate` 读取 Schema 版本 1 的 JSON，校验固定 Provider 2.4.29 中的资源类型和顶层属性，然后原子创建新目录。已有路径不会被覆盖。输出包含 `main.tf`、默认 HCS mock 的 `mock.tftest.hcl`、`generation-report.json` 和人工复核说明。相同输入按稳定顺序产生相同文件内容。
+
+```json
+{
+  "schema_version": 1,
+  "name": "edge-network",
+  "resources": [
+    {
+      "logical_id": "edge",
+      "type": "hcs_vpc",
+      "arguments": {
+        "name": "edge",
+        "cidr": "10.40.0.0/16"
+      }
+    },
+    {
+      "logical_id": "application",
+      "type": "hcs_vpc_subnet",
+      "arguments": {
+        "name": "application",
+        "cidr": "10.40.1.0/24",
+        "gateway_ip": "10.40.1.1",
+        "vpc_id": {
+          "$ref": "edge.id"
+        }
+      }
+    }
+  ]
+}
+```
+
+`$ref` 只接受 `{"$ref":"<logical_id>.<attribute>"}` 形式并生成 Terraform 引用和 mock 断言。生成器拒绝未知资源、未知或只读属性、缺失必填属性、重复逻辑 ID 和悬空引用。每个资源获得独立的 plan 阶段 mock ID，因此多 VPC 场景中连错资源会令测试失败。当前支持扁平 HCS 资源及其顶层 JSON 参数，安全组和 ECS 等包含嵌套块的场景尚待后续迭代。完整 VPC＋子网输入见 [示例 spec](examples/spec-v1-vpc-subnet.json)。
 
 2026-11-30 的 M1 首批回归使用 Go 1.27.4 构建，两端均执行了 15 个测试场景。Windows 使用当前主机及获准的本机回环连接；Linux 使用仅有回环接口的 Alpine AMD64 来宾。两端都另行运行了编译后的 `doctor` 和子网 `validate` 命令。测试覆盖现有两个黄金工程、字段位置诊断、断言失败和执行前拒绝隐式 apply。全新 Windows 发行包和客户 Agent 的安装流程留待后续验收。
 

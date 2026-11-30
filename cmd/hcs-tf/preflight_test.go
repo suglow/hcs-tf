@@ -21,6 +21,17 @@ func TestPrepareProject(t *testing.T) {
 		{"apply", providerConfig, strings.Replace(string(base), "command = plan", "command = apply", 1), false},
 		{"implicit apply", providerConfig, strings.Replace(string(base), "command = plan", "", 1), false},
 		{"real binding", providerConfig, strings.Replace(string(base), "command = plan", "command = plan\n providers = {hcs = hcs.real}", 1), false},
+		{"targeted plan override", providerConfig, `mock_provider "hcs" {}
+run "targeted" {
+  command = plan
+  override_resource {
+    target          = hcs_vpc.example
+    override_during = plan
+    values = {
+      id = "unique-vpc-id"
+    }
+  }
+}`, true},
 		{"no mock", providerConfig, "run \"x\" { command = plan }", false},
 		{"remote module", providerConfig + "module \"other\" { source = \"example.org/a/b/c\" }", string(base), false},
 		{"extra provider", strings.Replace(providerConfig, "hcs = {", "other = { source = \"other/cloud\" }\n hcs = {", 1), string(base), false},
