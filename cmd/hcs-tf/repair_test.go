@@ -115,6 +115,46 @@ func readRepairHandoff(t *testing.T, path string) repairSession {
 	return session
 }
 
+func TestRepairInitHandsOffWhenConfirmedSpecificationCannotGenerate(t *testing.T) {
+	root := t.TempDir()
+	specPath := writeGenerateSpec(t, `{
+  "schema_version": 1,
+  "name": "invalid-confirmed-spec",
+  "resources": [
+    {
+      "logical_id": "invalid",
+      "type": "hcs_does_not_exist",
+      "arguments": {}
+    }
+  ]
+}`)
+	sessionPath := filepath.Join(root, "session")
+
+	code, result, out := runAcceptanceRepair(t,
+		"init",
+		"--expected-spec", specPath,
+		"--intent", "This confirmed resource relationship must remain authoritative.",
+		"--out", sessionPath,
+		"--json",
+	)
+	if code != 1 || result.Status != repair.StatusHandoff ||
+		result.HandoffReason != repair.ReasonExpectedSpecFailed {
+		t.Fatalf("repair init exit %d: %s", code, out)
+	}
+	if result.Handoff != filepath.Join(sessionPath, "handoff.json") {
+		t.Fatalf("repair init did not return the handoff path: %s", out)
+	}
+	handoff := readRepairHandoff(t, result.Handoff)
+	if handoff.Status != repair.StatusHandoff ||
+		handoff.HandoffReason != repair.ReasonExpectedSpecFailed ||
+		handoff.ExpectedValidation.Stage != "generate" {
+		t.Fatalf("unexpected confirmed-expectation handoff: %+v", handoff)
+	}
+	if _, err := os.Stat(filepath.Join(sessionPath, "session.json")); err != nil {
+		t.Fatalf("repair init did not persist the handoff session: %v", err)
+	}
+}
+
 func TestRepairUsesIndependentConfirmedAssertionAndPassesAfterFix(t *testing.T) {
 	root := t.TempDir()
 	_, sessionPath := initializeRepairSession(t, root)

@@ -173,7 +173,42 @@ func repairInit(
 	confirmedProject := filepath.Join(confirmedDir, "project")
 	generation, err := generate.Generate(c, spec, confirmedProject, providerLock)
 	if err != nil {
-		return writeRepairFailure(out, "generate", err, 1)
+		validation := repair.Validation{
+			ExitCode: 1,
+			Stage:    "generate",
+			Status:   "failed",
+			Detail:   err.Error(),
+		}
+		session := repairSession{
+			SchemaVersion:       1,
+			Intent:              intent,
+			ConfirmedSpec:       confirmedSpec,
+			ConfirmedSpecSHA256: dataSHA256(specData),
+			ExpectedGeneration:  generation,
+			ExpectedValidation:  validation,
+			Status:              repair.StatusHandoff,
+			HandoffReason:       repair.ReasonExpectedSpecFailed,
+			Rounds:              []repairRound{},
+		}
+		if err = persistRepairSession(output, session); err != nil {
+			return writeRepairFailure(out, "workspace", err, 2)
+		}
+		if err = writeRepairHandoff(output, session); err != nil {
+			return writeRepairFailure(out, "workspace", err, 2)
+		}
+		result := repairCommandResult{
+			SchemaVersion: 1,
+			Status:        session.Status,
+			HandoffReason: session.HandoffReason,
+			Stage:         validation.Stage,
+			Detail:        validation.Detail,
+			Session:       output,
+			Handoff:       filepath.Join(output, "handoff.json"),
+			ConfirmedSpec: confirmedSpec,
+			Validation:    validation,
+		}
+		_ = json.NewEncoder(out).Encode(result)
+		return 1
 	}
 	confirmedAssertion := filepath.Join(confirmedDir, "mock.tftest.hcl")
 	if err = copyFile(filepath.Join(confirmedProject, "mock.tftest.hcl"), confirmedAssertion); err != nil {
