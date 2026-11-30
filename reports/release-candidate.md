@@ -30,12 +30,12 @@ hcs-terraform_0.1.0-m4f_linux_amd64.zip.sha256
 - Linux 包不含 Windows 运行时，运行摘要只列出当前平台的 Terraform 和 Provider。
 - 归档组装测试确认相同输入产生相同 SHA256。
 - 完整 Go 回归通过，覆盖额外安全组成员必须失败、合法 set 嵌套块可验证、map 内引用可检测错误关联，以及 Skill 参考示例生成 VPC→子网→ECS 工程后通过 1/1 mock plan。
+- 无历史上下文的目标 Agent 仅按最终 Windows ZIP 的 `SKILL.md` 和包内工具完成 `version`、`doctor`、目录查询、VPC＋子网生成与 mock 验证。生成结果为 2 个资源、1 个引用，运行结果为 1/1 通过，且未修改包或跟踪工作区。禁用本机回环时 `doctor` 正确返回 2，允许回环后通过。
 
 ## 尚待发布验收
 
 - 在全新 Linux AMD64 主机离线解压并运行 `doctor`、`generate`、`validate`。
 - 在全新 Windows AMD64 主机离线解压并重复同一流程。
-- 在目标客户 Agent 中从最终 ZIP 的 `SKILL.md` 入口执行一次需求到交付的回归。
 - 完成 Terraform 和 HCS Provider 发布资产的独立签名验签，并形成两套二进制的完整第三方依赖及再分发声明。当前包已包含上游直接许可证和 HCS 对应源码，正式发行合规核对尚未完成。
 
 这些候选包用于回归和评审，不能替代生产授权、租户配额、镜像与规格可用性、网络策略或真实 apply 的验收。

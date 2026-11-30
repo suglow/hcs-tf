@@ -123,6 +123,6 @@ go build -o ./dist/hcs-release.exe ./cmd/hcs-release
 
 发布工具会检查 CLI 是目标平台的 AMD64 格式，错配时不会生成归档。每个包只在 `bin/<platform>/` 中放当前平台的 CLI，在 `bundle/bin/<platform>/` 和 Provider 镜像中放当前平台的固定运行时，并包含 `SKILL.md`、spec 参考、示例、198/80 项目录、HCS Provider 2.4.29 源码归档、上游许可证、来源清单、兼容性及许可证报告。`release.json` 记录包内逐文件 SHA256。归档使用固定时间戳和排序后的条目，同一输入可重复生成相同字节。
 
-2026-11-30 的 M4 候选 `0.1.0-m4f` 由该脚本生成。Windows ZIP 解压后在独立目录通过 `version`、`doctor`、安全组＋ECS 示例生成和 mock plan。Linux ZIP 的交叉编译、可执行权限、内容、清单和 sidecar 已检查，但尚未在 Linux 来宾执行。发布前仍需完成全新 Windows/Linux 主机验收、上游签名验签和完整第三方依赖许可证清单。实测摘要见 [发布候选报告](reports/release-candidate.md)。
+2026-11-30 的 M4 候选 `0.1.0-m4f` 由该脚本生成。Windows ZIP 解压后在独立目录通过 `version`、`doctor`、安全组＋ECS 示例生成和 mock plan；无历史上下文的目标 Agent 也从最终 ZIP 的 `SKILL.md` 入口完成了 VPC＋子网生成和 1/1 mock 验证。Linux ZIP 的交叉编译、可执行权限、内容、清单和 sidecar 已检查，但尚未在 Linux 来宾执行。发布前仍需完成全新 Windows/Linux 主机验收、上游签名验签和完整第三方依赖许可证清单。实测摘要见 [发布候选报告](reports/release-candidate.md)。
 
 [开发计划](docs/superpowers/plans/2026-11-30-hcs-terraform-v1.md) · [M0 兼容性实测](m0-poc/reports/compatibility-report.md)
