@@ -1,0 +1,57 @@
+# Linux AMD64 运行时验收
+
+验收日期为 2026 年 11 月 30 日。对象为发布候选 `0.1.0-m4f` 的 Linux ZIP。
+
+## 候选包
+
+```text
+hcs-terraform_0.1.0-m4f_linux_amd64.zip
+9aae8724969ceee5188c8d3efd26565d2d868a467c67845cfa21b1827a48acef
+```
+
+实际文件 SHA256 与 sidecar 一致。ZIP 共 17 个条目，使用 WSL 原生 `unzip` 解包。包内 CLI 和 Terraform 权限均为 `0755`，Provider 归档中的插件条目包含可执行位。
+
+## 环境
+
+| 项目 | 实测值 |
+| --- | --- |
+| 来宾 | WSL2，Ubuntu 26.04.1 LTS，AMD64 |
+| 内核 | `6.18.54.1-microsoft-standard-WSL2` |
+| 用户 | root |
+| 系统 Terraform | 未安装 |
+| Go | 未安装 |
+| Docker | 未安装 |
+| Python 3 | 已预装，但强约束运行中从 `PATH` 移除 |
+
+验收环境最初没有 `unzip`。为把 ZIP 写入 WSL 原生文件系统并保留 Unix 权限，测试机安装了 `unzip`。发行包运行时没有调用该系统工具。
+
+## 包与运行时检查
+
+- `version --json` 返回 `cli_version=0.1.0-m4f`、`platform=linux_amd64`、Terraform `1.17.1` 和 Provider `2.4.29`。
+- `doctor --bundle <root> --json` 通过 Schema 阶段。
+- 包内 Terraform 是静态链接的 AMD64 ELF。
+- `manifests/runtime.sha256` 中的 Terraform 与 Provider 镜像两项在实际解包目录中均通过校验。
+- `catalog list` 返回 198 个资源和 80 个数据源，`catalog show hcs_vpc_subnet` 返回固定 Schema 和源码引用。
+
+## 生成与集成验证
+
+首次端到端运行使用包内安全组＋ECS 示例。`generate` 返回 7 个资源、5 个引用和 3 个变量。`validate` 使用包内 Terraform 和本地 Provider 镜像，完成格式检查、初始化、静态验证和 mock test。
+
+```text
+expected=1
+passed=1
+status=passed
+stage=test
+```
+
+Terraform `init` 从本地镜像安装 `huaweicloud/hcs v2.4.29`，mock plan 输出为 `1 passed, 0 failed`。
+
+为排除已有 `.terraform` 目录、在线下载和宿主机工具的影响，又创建全新临时目录并执行两次隔离运行。两次运行都在新的 Linux 网络命名空间中启动，只启用 `lo`，没有任何外部网络接口或路由。
+
+第二次运行同时设置 `PATH=/nonexistent` 和独立 `HOME`。包内 CLI 仍完成生成、离线初始化、静态验证和 mock test，结果保持 7 个资源、5 个引用和 `1/1 passed`。
+
+## 结论与边界
+
+最终 Linux ZIP 已在干净度可重复的 WSL2 Ubuntu AMD64 来宾中完成目标用户路径验收，并证明该路径可从包内资产运行且不依赖系统 Terraform、Provider、Go、Docker、Python 或外部网络。
+
+该结果不替代独立物理 Linux 主机或非 WSL 虚拟机验收。真实 HCS `apply`、租户权限、配额、镜像与规格可用性、上游签名独立验签和完整传递依赖许可证复核仍属于发布前验收。
