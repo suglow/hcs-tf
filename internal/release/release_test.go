@@ -1,7 +1,9 @@
 package release
 
 import (
+	"archive/tar"
 	"archive/zip"
+	"compress/gzip"
 	"crypto/sha256"
 	"encoding/binary"
 	"encoding/hex"
@@ -37,8 +39,8 @@ func writeReleaseFixture(t *testing.T) string {
 		"m0-poc/manifests/runtime.sha256":                                                                                     "hash  bin/linux_amd64/terraform\nother  bin/windows_amd64/terraform.exe\nprovider  provider-mirror/registry.terraform.io/huaweicloud/hcs/terraform-provider-hcs_2.4.29_linux_amd64.zip\n",
 		"m0-poc/manifests/upstream/terraform_1.17.1_SHA256SUMS":                                                               "fixture-terraform-checksums\n",
 		"m0-poc/manifests/upstream/terraform_1.17.1_SHA256SUMS.sig":                                                           "fixture-terraform-signature\n",
-		"m0-poc/manifests/upstream/terraform-provider-hcs_2.4.29_SHA256SUMS":                                                   "fixture-provider-checksums\n",
-		"m0-poc/manifests/upstream/terraform-provider-hcs_2.4.29_SHA256SUMS.sig":                                               "fixture-provider-signature\n",
+		"m0-poc/manifests/upstream/terraform-provider-hcs_2.4.29_SHA256SUMS":                                                  "fixture-provider-checksums\n",
+		"m0-poc/manifests/upstream/terraform-provider-hcs_2.4.29_SHA256SUMS.sig":                                              "fixture-provider-signature\n",
 		"m0-poc/manifests/upstream/hashicorp-public-key.asc":                                                                  "fixture-hashicorp-key\n",
 		"m0-poc/manifests/upstream/huaweicloud-public-key.asc":                                                                "fixture-huaweicloud-key\n",
 		"m0-poc/reports/license-report.md":                                                                                    "# licenses\n",
@@ -233,6 +235,72 @@ func TestBuildPackagesUpstreamSignatureEvidence(t *testing.T) {
 		if !names[required] {
 			t.Errorf("archive is missing upstream signature evidence %s", required)
 		}
+	}
+}
+
+func TestBuildCreatesLinuxTarballWithExecutableModes(t *testing.T) {
+	workspace := writeReleaseFixture(t)
+	result, err := Build(Options{
+		Workspace: workspace,
+		OutputDir: filepath.Join(t.TempDir(), "release"),
+		Platform:  "linux_amd64",
+		Version:   "0.1.0-test",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	tarballPath := strings.TrimSuffix(result.Archive, ".zip") + ".tar.gz"
+	file, err := os.Open(tarballPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer file.Close()
+	compressed, err := gzip.NewReader(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer compressed.Close()
+	entries := map[string]os.FileMode{}
+	reader := tar.NewReader(compressed)
+	for {
+		header, err := reader.Next()
+		if err == io.EOF {
+			break
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+		entries[header.Name] = os.FileMode(header.Mode)
+	}
+	for _, required := range []string{
+		"SKILL.md",
+		"bin/linux_amd64/hcs-tf",
+		"bundle/bin/linux_amd64/terraform",
+		"bundle/provider-mirror/registry.terraform.io/huaweicloud/hcs/terraform-provider-hcs_2.4.29_linux_amd64.zip",
+		"release.json",
+	} {
+		if _, exists := entries[required]; !exists {
+			t.Errorf("tarball is missing %s", required)
+		}
+	}
+	for _, executable := range []string{
+		"bin/linux_amd64/hcs-tf",
+		"bundle/bin/linux_amd64/terraform",
+	} {
+		if entries[executable]&0111 == 0 {
+			t.Errorf("%s is not executable: %v", executable, entries[executable])
+		}
+	}
+	expectedHash, err := fileSHA256(tarballPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sidecar, err := os.ReadFile(tarballPath + ".sha256")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(sidecar) != expectedHash+"  "+filepath.Base(tarballPath)+"\n" {
+		t.Fatalf("invalid tarball sidecar: %s", sidecar)
 	}
 }
 

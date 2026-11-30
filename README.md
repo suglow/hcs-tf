@@ -103,13 +103,13 @@ go vet ./...
 开发机在项目根目录执行：
 
 ```powershell
-./build/release.ps1 -Version 0.1.0-m4g -OutputDirectory ./dist/releases
+./build/release.ps1 -Version 0.1.0-m4h -OutputDirectory ./dist/releases
 ```
 
 脚本交叉编译两个平台的 `hcs-tf`，再调用 `hcs-release` 分别生成 ZIP 和 SHA256 sidecar。故障诊断时也可在 Windows 开发机显式交叉构建，并让发布工具按宿主平台运行：
 
 ```powershell
-$releaseVersion = '0.1.0-m4g'
+$releaseVersion = '0.1.0-m4h'
 $env:GOOS = 'windows'
 $env:GOARCH = 'amd64'
 go build -ldflags "-X main.Version=$releaseVersion" -o ./dist/windows_amd64/hcs-tf.exe ./cmd/hcs-tf
@@ -121,8 +121,8 @@ go build -o ./dist/hcs-release.exe ./cmd/hcs-release
 ./dist/hcs-release.exe --workspace . --out ./dist/releases --platform linux_amd64 --version $releaseVersion --json
 ```
 
-发布工具会检查 CLI 是目标平台的 AMD64 格式，错配时不会生成归档。每个包只在 `bin/<platform>/` 中放当前平台的 CLI，在 `bundle/bin/<platform>/` 和 Provider 镜像中放当前平台的固定运行时，并包含 `SKILL.md`、spec 参考、示例、198/80 项目录、HCS Provider 2.4.29 源码归档、上游许可证、来源清单、兼容性及许可证报告。`manifests/upstream/` 还携带 Terraform 与 Provider 的官方 SHA256 清单、分离签名、公钥和验签报告。`release.json` 记录包内逐文件 SHA256。归档使用固定时间戳和排序后的条目，同一输入可重复生成相同字节。
+发布工具会检查 CLI 是目标平台的 AMD64 格式，错配时不会生成归档。每个包只在 `bin/<platform>/` 中放当前平台的 CLI，在 `bundle/bin/<platform>/` 和 Provider 镜像中放当前平台的固定运行时，并包含 `SKILL.md`、spec 参考、示例、198/80 项目录、HCS Provider 2.4.29 源码归档、上游许可证、来源清单、兼容性及许可证报告。`manifests/upstream/` 还携带 Terraform 与 Provider 的官方 SHA256 清单、分离签名、公钥和验签报告。Linux 同时生成 ZIP 和系统 `tar` 可直接解开的 `.tar.gz`，Windows 生成 ZIP。`release.json` 记录包内逐文件 SHA256。归档使用固定时间戳和排序后的条目，同一输入可重复生成相同字节。
 
-2026-11-30 的 M4 候选 `0.1.0-m4g` 由该脚本生成。Windows ZIP 解压后通过 `version`、允许本机回环的 `doctor`、安全组＋ECS 示例生成和 1/1 mock plan。Linux ZIP 在 WSL2 Ubuntu 26.04 AMD64 来宾中通过原生解包权限检查，并在仅启用回环且 `PATH` 不含系统工具的网络命名空间中通过 `doctor`、生成 7 个资源、5 个引用和 1/1 mock plan。两套官方 SHA256 清单分别由 HashiCorp 与 HCS 发布密钥完成 GPG 验签，签名证据随 ZIP 分发。发布前仍需完成独立非 WSL Linux 主机和新 Windows 主机验收、完整第三方依赖许可证清单和真实 HCS apply。实测摘要见 [发布候选报告](reports/release-candidate.md)、[Linux 运行时验收](reports/linux-runtime-acceptance.md) 和包内 `reports/upstream-signatures.md`。
+2026-11-30 的 M4 候选 `0.1.0-m4h` 由该脚本生成。Windows ZIP 解压后通过 `version`、允许本机回环的 `doctor`、安全组＋ECS 示例生成和 1/1 mock plan。Linux `.tar.gz` 仅使用 WSL2 Ubuntu 26.04 来宾自带的 `tar` 解开，与同版本 ZIP 内容逐文件一致，并在仅启用回环且 `PATH` 不含系统工具的网络命名空间中通过 `doctor`、生成 7 个资源、5 个引用和 1/1 mock plan。两套官方 SHA256 清单分别由 HashiCorp 与 HCS 发布密钥完成 GPG 验签，签名证据随两个平台的包分发。发布前仍需完成独立非 WSL Linux 主机和新 Windows 主机验收、完整第三方依赖许可证清单和真实 HCS apply。实测摘要见 [发布候选报告](reports/release-candidate.md)、[Linux 运行时验收](reports/linux-runtime-acceptance.md) 和包内 `reports/upstream-signatures.md`。
 
 [开发计划](docs/superpowers/plans/2026-11-30-hcs-terraform-v1.md) · [M0 兼容性实测](m0-poc/reports/compatibility-report.md)

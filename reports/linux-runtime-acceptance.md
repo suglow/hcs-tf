@@ -1,15 +1,15 @@
 # Linux AMD64 运行时验收
 
-验收日期为 2026 年 11 月 30 日。对象为发布候选 `0.1.0-m4g` 的 Linux ZIP。
+验收日期为 2026 年 11 月 30 日。对象为发布候选 `0.1.0-m4h` 的 Linux tar.gz。
 
 ## 候选包
 
 ```text
-hcs-terraform_0.1.0-m4g_linux_amd64.zip
-428d4a791466643ed463ba2a4b1eb5d2ea34d408966ed1077887cad08e8b4b45
+hcs-terraform_0.1.0-m4h_linux_amd64.tar.gz
+5c53b7301e04e4c15e26fd42ae1067e3f9be0201b2222da2aa78ceebdf5ec089
 ```
 
-实际文件 SHA256 与 sidecar 一致。ZIP 共 24 个条目，使用 WSL 原生 `unzip` 解包。包内 CLI 和 Terraform 权限均为 `0755`，Provider 归档中的插件条目包含可执行位。
+实际文件 SHA256 与 sidecar 一致。tar.gz 共 24 个条目，仅使用 WSL 来宾自带的 `tar` 解包。包内 CLI 和 Terraform 权限均为 `0755`，Provider 归档中的插件条目包含可执行位。同版本 Linux ZIP 也由单独构建生成，两个归档解包后的文件内容逐字节一致。
 
 ## 环境
 
@@ -27,7 +27,7 @@ hcs-terraform_0.1.0-m4g_linux_amd64.zip
 
 ## 包与运行时检查
 
-- `version --json` 返回 `cli_version=0.1.0-m4g`、`platform=linux_amd64`、Terraform `1.17.1` 和 Provider `2.4.29`。
+- `version --json` 返回 `cli_version=0.1.0-m4h`、`platform=linux_amd64`、Terraform `1.17.1` 和 Provider `2.4.29`。
 - `doctor --bundle <root> --json` 通过 Schema 阶段。
 - 包内 `manifests/upstream/` 包含两套官方 SHA256 清单、分离签名、公钥和验签报告，文件权限均为 `0644`。
 - 包内 Terraform 是静态链接的 AMD64 ELF。
@@ -53,6 +53,6 @@ Terraform `init` 从本地镜像安装 `huaweicloud/hcs v2.4.29`，mock plan 输
 
 ## 结论与边界
 
-最终 Linux ZIP 已在干净度可重复的 WSL2 Ubuntu AMD64 来宾中完成目标用户路径验收，并证明该路径可从包内资产运行且不依赖系统 Terraform、Provider、Go、Docker、Python 或外部网络。
+最终 Linux tar.gz 已在干净度可重复的 WSL2 Ubuntu AMD64 来宾中完成目标用户路径验收，并证明该路径可从包内资产运行且不依赖系统 Terraform、Provider、Go、Docker、Python、ZIP 解包器或外部网络。
 
 该结果不替代独立物理 Linux 主机或非 WSL 虚拟机验收。真实 HCS `apply`、租户权限、配额、镜像与规格可用性、上游签名独立验签和完整传递依赖许可证复核仍属于发布前验收。

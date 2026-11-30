@@ -2,7 +2,9 @@
 package release
 
 import (
+	"archive/tar"
 	"archive/zip"
+	"compress/gzip"
 	"crypto/sha256"
 	"encoding/binary"
 	"encoding/hex"
@@ -21,6 +23,7 @@ import (
 const manifestSchemaVersion = 1
 
 var safeVersionPattern = regexp.MustCompile(`^[0-9A-Za-z][0-9A-Za-z._-]*$`)
+var fixedArchiveTime = time.Date(1980, 1, 1, 0, 0, 0, 0, time.UTC)
 
 type Options struct {
 	Workspace string
@@ -83,6 +86,15 @@ func Build(options Options) (Result, error) {
 	} else if !os.IsNotExist(err) {
 		return result, err
 	}
+	tarballPath := ""
+	if options.Platform == "linux_amd64" {
+		tarballPath = strings.TrimSuffix(archivePath, ".zip") + ".tar.gz"
+		if _, err := os.Lstat(tarballPath); err == nil {
+			return result, fmt.Errorf("release archive already exists: %s", tarballPath)
+		} else if !os.IsNotExist(err) {
+			return result, err
+		}
+	}
 
 	versions, err := readVersions(filepath.Join(workspace, "m0-poc", "manifests", "sources.json"))
 	if err != nil {
@@ -124,13 +136,22 @@ func Build(options Options) (Result, error) {
 	if err := writeArchive(archivePath, files); err != nil {
 		return result, err
 	}
-	archiveHash, err := fileHash(archivePath)
-	if err != nil {
+	if err := writeSidecar(archivePath); err != nil {
+		_ = os.Remove(archivePath)
 		return result, err
 	}
-	sidecar := archivePath + ".sha256"
-	if err := os.WriteFile(sidecar, []byte(fmt.Sprintf("%s  %s\n", archiveHash, filepath.Base(archivePath))), 0600); err != nil {
-		return result, err
+	if tarballPath != "" {
+		if err := writeTarball(tarballPath, files); err != nil {
+			_ = os.Remove(archivePath + ".sha256")
+			_ = os.Remove(archivePath)
+			return result, err
+		}
+		if err := writeSidecar(tarballPath); err != nil {
+			_ = os.Remove(tarballPath)
+			_ = os.Remove(archivePath + ".sha256")
+			_ = os.Remove(archivePath)
+			return result, err
+		}
 	}
 	result = Result{Archive: archivePath, Manifest: manifest}
 	return result, nil
@@ -353,7 +374,7 @@ func writeArchive(path string, files []archiveFile) error {
 	for _, file := range files {
 		header := &zip.FileHeader{Name: file.target, Method: zip.Deflate}
 		header.SetMode(file.mode)
-		header.SetModTime(time.Date(1980, 1, 1, 0, 0, 0, 0, time.UTC))
+		header.SetModTime(fixedArchiveTime)
 		entry, err := writer.CreateHeader(header)
 		if err != nil {
 			writer.Close()
@@ -384,6 +405,87 @@ func writeArchive(path string, files []archiveFile) error {
 		return err
 	}
 	return os.Rename(tempPath, path)
+}
+
+func writeTarball(path string, files []archiveFile) error {
+	temp, err := os.CreateTemp(filepath.Dir(path), "."+filepath.Base(path)+".tmp-")
+	if err != nil {
+		return err
+	}
+	tempPath := temp.Name()
+	defer os.Remove(tempPath)
+	compressed, err := gzip.NewWriterLevel(temp, gzip.BestCompression)
+	if err != nil {
+		temp.Close()
+		return err
+	}
+	compressed.Header.ModTime = fixedArchiveTime
+	compressed.Header.OS = 255
+	writer := tar.NewWriter(compressed)
+	for _, file := range files {
+		size := int64(len(file.data))
+		if file.data == nil {
+			info, err := os.Stat(file.source)
+			if err != nil {
+				writer.Close()
+				compressed.Close()
+				temp.Close()
+				return err
+			}
+			size = info.Size()
+		}
+		header := &tar.Header{
+			Name:     file.target,
+			Mode:     int64(file.mode.Perm()),
+			Size:     size,
+			Typeflag: tar.TypeReg,
+			ModTime:  fixedArchiveTime,
+			Format:   tar.FormatUSTAR,
+		}
+		if err := writer.WriteHeader(header); err != nil {
+			writer.Close()
+			compressed.Close()
+			temp.Close()
+			return err
+		}
+		if file.data != nil {
+			_, err = writer.Write(file.data)
+		} else {
+			var input *os.File
+			input, err = os.Open(file.source)
+			if err == nil {
+				_, err = io.CopyN(writer, input, size)
+				input.Close()
+			}
+		}
+		if err != nil {
+			writer.Close()
+			compressed.Close()
+			temp.Close()
+			return err
+		}
+	}
+	if err := writer.Close(); err != nil {
+		compressed.Close()
+		temp.Close()
+		return err
+	}
+	if err := compressed.Close(); err != nil {
+		temp.Close()
+		return err
+	}
+	if err := temp.Close(); err != nil {
+		return err
+	}
+	return os.Rename(tempPath, path)
+}
+
+func writeSidecar(path string) error {
+	hash, err := fileHash(path)
+	if err != nil {
+		return err
+	}
+	return os.WriteFile(path+".sha256", []byte(fmt.Sprintf("%s  %s\n", hash, filepath.Base(path))), 0600)
 }
 
 func fileHash(path string) (string, error) {
