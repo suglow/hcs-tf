@@ -1,0 +1,47 @@
+# HCS Terraform Skill
+
+当前开发迭代提供原生 `hcs-tf` 验证器。交付目标为 Linux AMD64 和 Windows AMD64。支持的工具组合为 Terraform 1.17.1 和华为 HCS Provider 2.4.29。
+
+## 开发与运行
+
+开发机使用 Go 1.24 或以上。运行时使用已组装包的 `bundle/` 和 `manifests/`。在本工作区，`m0-poc/` 已包含这些资产。新克隆可将 M0 ZIP 解压到该目录，或按 `m0-poc/manifests/sources.json` 下载固定归档并运行 `m0-poc/scripts/prepare-bundle.ps1 -Downloads <目录>`。构建工具链和大体积运行文件放在 Git 之外。
+
+在 Windows 项目根目录执行：
+
+```powershell
+go build -o ./dist/hcs-tf.exe ./cmd/hcs-tf
+./dist/hcs-tf.exe doctor --bundle ./m0-poc --json
+./dist/hcs-tf.exe validate --bundle ./m0-poc --project ./m0-poc/fixtures/subnet --out ./runs --json
+```
+
+Linux 对应命令为：
+
+```sh
+go build -o ./dist/hcs-tf ./cmd/hcs-tf
+chmod +x ./m0-poc/bundle/bin/linux_amd64/terraform
+./dist/hcs-tf doctor --bundle ./m0-poc --json
+./dist/hcs-tf validate --bundle ./m0-poc --project ./m0-poc/fixtures/subnet --out ./runs --json
+```
+
+`--bundle` 指向同时包含 `bundle/` 和 `manifests/` 的包根目录，默认取可执行文件所在目录。Windows 需要允许 Terraform 与 Provider 通过本机回环通信。验证使用受信任的本地 HCS 工程、固定 Provider、默认 mock 和显式 plan，用例可放在根目录或 `tests/`。本阶段支持扁平模块，模块调用、额外 Provider 和 tfvars 文件会收到范围诊断。
+
+`validate` 将源文件复制到临时目录，执行格式检查、本地镜像初始化、静态验证和 mock 测试。每次运行使用独立报告目录。stdout 返回 JSON，`report` 指向持久化摘要，同目录保存各阶段 Terraform 输出。退出码 0 表示全部预期用例通过，1 表示工程或测试失败，2 用于参数、运行包及环境故障。
+
+## 运行测试
+
+```powershell
+$env:HCS_TF_TEST_PACKAGE = (Resolve-Path ./m0-poc).Path
+go test -count=1 -v ./...
+go vet ./...
+```
+
+```sh
+HCS_TF_TEST_PACKAGE="$(pwd)/m0-poc" go test -count=1 -v ./...
+go vet ./...
+```
+
+未设置 `HCS_TF_TEST_PACKAGE` 时，测试框架会标记真实 Terraform 集成用例为跳过。迭代验收应检查详细输出并运行集成用例。
+
+2026-11-30 的 M1 首批回归使用 Go 1.27.4 构建，两端均执行了 15 个测试场景。Windows 使用当前主机及获准的本机回环连接；Linux 使用仅有回环接口的 Alpine AMD64 来宾。两端都另行运行了编译后的 `doctor` 和子网 `validate` 命令。测试覆盖现有两个黄金工程、字段位置诊断、断言失败和执行前拒绝隐式 apply。全新 Windows 发行包和客户 Agent 的安装流程留待后续验收。
+
+[开发计划](docs/superpowers/plans/2026-11-30-hcs-terraform-v1.md) · [M0 兼容性实测](m0-poc/reports/compatibility-report.md)
