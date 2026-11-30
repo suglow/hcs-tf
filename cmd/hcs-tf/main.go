@@ -76,11 +76,15 @@ func initializeValidationReport(r *report) error {
 }
 
 func run(args []string, out io.Writer) int {
+	return runWithExecutable(args, out, "")
+}
+
+func runWithExecutable(args []string, out io.Writer, executable string) int {
 	if len(args) > 0 && args[0] == "catalog" {
-		return runCatalog(args[1:], out)
+		return runCatalogWithExecutable(args[1:], out, executable)
 	}
 	if len(args) > 0 && args[0] == "generate" {
-		return runGenerate(args[1:], out)
+		return runGenerateWithExecutable(args[1:], out, executable)
 	}
 	if len(args) > 0 && args[0] == "version" {
 		return runVersion(args[1:], out)
@@ -91,14 +95,9 @@ func run(args []string, out io.Writer) int {
 		result.Detail = "expected doctor, validate, generate, catalog or version"
 		return 2
 	}
-	exe, err := os.Executable()
-	if err != nil {
-		result.Detail = err.Error()
-		return 2
-	}
 	flags := flag.NewFlagSet(args[0], flag.ContinueOnError)
 	flags.SetOutput(io.Discard)
-	root := flags.String("bundle", filepath.Dir(exe), "package directory containing bundle and manifests")
+	root := flags.String("bundle", "", "package directory containing bundle and manifests")
 	flags.Bool("json", true, "emit JSON")
 	var project, output string
 	if args[0] == "validate" {
@@ -109,15 +108,21 @@ func run(args []string, out io.Writer) int {
 		result.Detail = "invalid command arguments"
 		return 2
 	}
+	bundleRoot, err := resolveBundleRoot(executable, *root)
+	if err != nil {
+		result.Stage = "workspace"
+		result.Detail = err.Error()
+		return 2
+	}
 	if args[0] == "validate" {
 		if project == "" {
 			result.Detail = "--project is required"
 			return 2
 		}
-		return validateProject(*root, project, output, &result)
+		return validateProject(bundleRoot, project, output, &result)
 	}
 	result.Stage = "integrity"
-	rt, err := loadRuntime(*root)
+	rt, err := loadRuntime(bundleRoot)
 	if err != nil {
 		result.Detail = err.Error()
 		return 2

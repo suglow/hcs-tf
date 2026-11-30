@@ -9,15 +9,15 @@ Use the package's native `hcs-tf` executable for every deterministic operation. 
 
 ## Establish the package
 
-1. Resolve the package root as the directory containing both `bundle/` and `manifests/`.
-2. Select `bin/<os>_<arch>/hcs-tf`, adding `.exe` on Windows. In this repository use `dist/windows_amd64/hcs-tf.exe` or `dist/linux_amd64/hcs-tf`.
-3. Run `version --json` and `doctor --bundle <package-root> --json`. Continue only when both exit codes are 0. Record the reported CLI version and platform. If the executable, runtime, or integrity check is missing, stop and report the precise path or component.
+1. Select `bin/<os>_<arch>/hcs-tf`, adding `.exe` on Windows. The executable resolves the package root two levels above this directory.
+2. Run `version --json` and `doctor --json`. Continue only when both exit codes are 0. Record the reported CLI version and platform. If the executable, runtime, or integrity check is missing, stop and report the precise path or component.
+3. Use `--bundle <package-root>` only when deliberately running a development build outside the package, such as `dist/windows_amd64/hcs-tf.exe`. An explicit value always overrides executable-based discovery.
 
 Do not install Terraform, the Provider, Go, Python, Docker, or credentials. Keep all generated projects and reports outside a read-only package directory.
 
 ## Model the request
 
-Use `catalog show <type> --bundle <package-root> --json` before relying on a resource name or field. Record each relationship and input as one of:
+Use `catalog show <type> --json` before relying on a resource name or field. Record each relationship and input as one of:
 
 - supplied by the customer
 - derived from supplied requirements
@@ -32,8 +32,8 @@ Ask a concise question when a resource relationship or required tenant input can
 Generate into a fresh project directory:
 
 ```text
-hcs-tf generate --bundle <package-root> --spec <spec.json> --out <project-r1> --json
-hcs-tf validate --bundle <package-root> --project <project-r1> --out <runs> --json
+hcs-tf generate --spec <spec.json> --out <project-r1> --json
+hcs-tf validate --project <project-r1> --out <runs> --json
 ```
 
 Generation exit code 1 identifies a spec or generation error. Validation exit code 1 identifies a project or assertion failure. Exit code 2 identifies a usage, package, or runtime failure. A validation pass needs `"status":"passed"`, `"stage":"test"`, and `"passed"` equal to `"expected"`.

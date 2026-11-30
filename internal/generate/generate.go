@@ -383,9 +383,9 @@ func renderReadme(spec resolvedSpec) []byte {
 	for _, resource := range spec.Resources {
 		fmt.Fprintf(&out, "- `%s` (`%s`)\n", resource.LogicalID, resource.Type)
 	}
-	out.WriteString("\n## Verification\n\nRun from this project directory with the package that generated it.\n\n")
-	out.WriteString("Linux:\n\n```sh\n<package-root>/bin/<platform>/hcs-tf validate --bundle <package-root> --project . --out ./runs --json\n```\n\n")
-	out.WriteString("Windows PowerShell:\n\n```powershell\n<package-root>\\bin\\<platform>\\hcs-tf.exe validate --bundle <package-root> --project . --out ./runs --json\n```\n\n")
+	out.WriteString("\n## Verification\n\nRun from this project directory with the package that generated it. The packaged executable locates its package root automatically.\n\n")
+	out.WriteString("Linux:\n\n```sh\n<package-root>/bin/<platform>/hcs-tf validate --project . --out ./runs --json\n```\n\n")
+	out.WriteString("Windows PowerShell:\n\n```powershell\n<package-root>\\bin\\<platform>\\hcs-tf.exe validate --project . --out ./runs --json\n```\n\n")
 	out.WriteString("Mock plan success does not prove tenant permissions, quotas, available zones, image availability, or deployability. Review service limits and replace planned business inputs before a separately authorized real deployment.\n")
 	return []byte(out.String())
 }

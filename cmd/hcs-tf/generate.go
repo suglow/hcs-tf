@@ -6,24 +6,23 @@ import (
 	"flag"
 	"io"
 	"os"
-	"path/filepath"
 
 	"hcs-tf/internal/catalog"
 	"hcs-tf/internal/generate"
 )
 
 func runGenerate(args []string, out io.Writer) int {
+	return runGenerateWithExecutable(args, out, "")
+}
+
+func runGenerateWithExecutable(args []string, out io.Writer, executable string) int {
 	fail := func(stage string, err error, code int) int {
 		json.NewEncoder(out).Encode(report{SchemaVersion: 1, Status: "failed", Stage: stage, Detail: err.Error()})
 		return code
 	}
-	exe, err := os.Executable()
-	if err != nil {
-		return fail("runtime", err, 2)
-	}
 	flags := flag.NewFlagSet("generate", flag.ContinueOnError)
 	flags.SetOutput(io.Discard)
-	root := flags.String("bundle", filepath.Dir(exe), "package directory containing bundle and manifests")
+	root := flags.String("bundle", "", "package directory containing bundle and manifests")
 	specPath := flags.String("spec", "", "versioned spec.json input")
 	output := flags.String("out", "", "new project directory")
 	flags.Bool("json", true, "emit JSON")
@@ -33,7 +32,11 @@ func runGenerate(args []string, out io.Writer) int {
 	if *specPath == "" || *output == "" {
 		return fail("usage", errors.New("generate requires --spec and --out"), 2)
 	}
-	c, err := catalog.Load(*root)
+	bundleRoot, err := resolveBundleRoot(executable, *root)
+	if err != nil {
+		return fail("catalog", err, 2)
+	}
+	c, err := catalog.Load(bundleRoot)
 	if err != nil {
 		return fail("catalog", err, 2)
 	}
@@ -46,7 +49,7 @@ func runGenerate(args []string, out io.Writer) int {
 	if err != nil {
 		return fail("spec", err, 1)
 	}
-	providerLock, err := readProviderLock(*root)
+	providerLock, err := readProviderLock(bundleRoot)
 	if err != nil {
 		return fail("catalog", err, 2)
 	}

@@ -5,14 +5,16 @@ import (
 	"errors"
 	"flag"
 	"io"
-	"os"
-	"path/filepath"
 	"strings"
 
 	"hcs-tf/internal/catalog"
 )
 
 func runCatalog(args []string, out io.Writer) int {
+	return runCatalogWithExecutable(args, out, "")
+}
+
+func runCatalogWithExecutable(args []string, out io.Writer, executable string) int {
 	fail := func(stage string, err error, code int) int {
 		json.NewEncoder(out).Encode(report{SchemaVersion: 1, Status: "failed", Stage: stage, Detail: err.Error()})
 		return code
@@ -20,13 +22,9 @@ func runCatalog(args []string, out io.Writer) int {
 	if len(args) == 0 || (args[0] != "list" && args[0] != "show") {
 		return fail("usage", errors.New("expected catalog list or catalog show NAME"), 2)
 	}
-	exe, err := os.Executable()
-	if err != nil {
-		return fail("catalog", err, 2)
-	}
 	opts := flag.NewFlagSet("catalog "+args[0], flag.ContinueOnError)
 	opts.SetOutput(io.Discard)
-	root := opts.String("bundle", filepath.Dir(exe), "package directory containing bundle and manifests")
+	root := opts.String("bundle", "", "package directory containing bundle and manifests")
 	opts.Bool("json", true, "emit JSON")
 	var kind, name string
 	tail := args[1:]
@@ -36,7 +34,7 @@ func runCatalog(args []string, out io.Writer) int {
 			name, tail = tail[0], tail[1:]
 		}
 	}
-	if err = opts.Parse(tail); err != nil {
+	if err := opts.Parse(tail); err != nil {
 		return fail("usage", err, 2)
 	}
 	if args[0] == "show" && name == "" && opts.NArg() == 1 {
@@ -52,7 +50,11 @@ func runCatalog(args []string, out io.Writer) int {
 			return fail("usage", errors.New("kind must be resource or data-source"), 2)
 		}
 	}
-	c, err := catalog.Load(*root)
+	bundleRoot, err := resolveBundleRoot(executable, *root)
+	if err != nil {
+		return fail("catalog", err, 2)
+	}
+	c, err := catalog.Load(bundleRoot)
 	if err != nil {
 		return fail("catalog", err, 2)
 	}
