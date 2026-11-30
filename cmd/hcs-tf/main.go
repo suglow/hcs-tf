@@ -30,10 +30,13 @@ func run(args []string, out io.Writer) int {
 	if len(args) > 0 && args[0] == "generate" {
 		return runGenerate(args[1:], out)
 	}
+	if len(args) > 0 && args[0] == "version" {
+		return runVersion(args[1:], out)
+	}
 	result := report{SchemaVersion: 1, Status: "failed", Stage: "usage"}
 	defer func() { json.NewEncoder(out).Encode(result) }()
 	if len(args) == 0 || (args[0] != "doctor" && args[0] != "validate") {
-		result.Detail = "expected doctor, validate, generate or catalog"
+		result.Detail = "expected doctor, validate, generate, catalog or version"
 		return 2
 	}
 	exe, err := os.Executable()

@@ -29,7 +29,7 @@ foreach ($platform in @('windows_amd64', 'linux_amd64')) {
     $env:GOARCH = $architecture
     $name = if ($os -eq 'windows') { 'hcs-tf.exe' } else { 'hcs-tf' }
     $destination = Join-Path $workspace "dist/$platform/$name"
-    & $go -C $workspace build -o $destination ./cmd/hcs-tf
+    & $go -C $workspace build -ldflags "-X main.Version=$Version" -o $destination ./cmd/hcs-tf
     if ($LASTEXITCODE -ne 0) {
         throw "Failed to build hcs-tf for $platform"
     }

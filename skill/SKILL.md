@@ -11,7 +11,7 @@ Use the package's native `hcs-tf` executable for every deterministic operation. 
 
 1. Resolve the package root as the directory containing both `bundle/` and `manifests/`.
 2. Select `bin/<os>_<arch>/hcs-tf`, adding `.exe` on Windows. In this repository use `dist/windows_amd64/hcs-tf.exe` or `dist/linux_amd64/hcs-tf`.
-3. Run `doctor --bundle <package-root> --json`. Continue only when the exit code is 0. If the executable, runtime, or integrity check is missing, stop and report the precise path or component.
+3. Run `version --json` and `doctor --bundle <package-root> --json`. Continue only when both exit codes are 0. Record the reported CLI version and platform. If the executable, runtime, or integrity check is missing, stop and report the precise path or component.
 
 Do not install Terraform, the Provider, Go, Python, Docker, or credentials. Keep all generated projects and reports outside a read-only package directory.
 

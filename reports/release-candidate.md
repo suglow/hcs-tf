@@ -1,17 +1,17 @@
-# HCS Terraform 发布候选 `0.1.0-m4c`
+# HCS Terraform 发布候选 `0.1.0-m4e`
 
 日期为 2026 年 11 月 30 日。候选包由 `build/release.ps1` 从同一源码、固定 Terraform 1.17.1 和 HCS Provider 2.4.29 输入生成。
 
 | 平台 | ZIP bytes | SHA256 |
 | --- | ---: | --- |
-| Windows AMD64 | 60242264 | `5794e0ffc421578a88377820bbdcc86a17fa5b11e35078fc270ef6061c353114` |
-| Linux AMD64 | 58866348 | `b7719c70eecd324aca6d0e07ce9db0a60186b12c2a6acbc9064e5a675acba58f` |
+| Windows AMD64 | 60267116 | `9ae8ae6768031770bb6a51ddb94e43b59376d2706946a398474e89ead91d72ec` |
+| Linux AMD64 | 58870785 | `ec3bc73687d9231b9c2413b12c1920d848f347174ea068c30031b75241d197ec` |
 
 sidecar 文件分别为：
 
 ```text
-hcs-terraform_0.1.0-m4c_windows_amd64.zip.sha256
-hcs-terraform_0.1.0-m4c_linux_amd64.zip.sha256
+hcs-terraform_0.1.0-m4e_windows_amd64.zip.sha256
+hcs-terraform_0.1.0-m4e_linux_amd64.zip.sha256
 ```
 
 ## 包内容
@@ -23,7 +23,8 @@ hcs-terraform_0.1.0-m4c_linux_amd64.zip.sha256
 ## 已验证
 
 - Windows ZIP 的 sidecar SHA256 与实际文件一致。
-- Windows 解压目录中的包内 CLI 通过 `doctor`，读取固定 Provider Schema。
+- Windows 解压目录中的包内 CLI 报告 `cli_version=0.1.0-m4e`，其 Terraform、Provider 和平台字段与发布清单一致。
+- Windows 包内 CLI 通过 `doctor`，读取固定 Provider Schema。
 - 同一目录使用包内 Terraform 和本地 Provider 镜像生成并验证安全组＋ECS 示例，结果为 1/1 mock plan 通过。
 - Linux CLI、Terraform 和 Provider 均为 AMD64，ZIP 中两个可执行文件保留 `0755` 权限。
 - Linux 包不含 Windows 运行时，运行摘要只列出当前平台的 Terraform 和 Provider。
