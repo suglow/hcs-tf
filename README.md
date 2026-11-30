@@ -27,6 +27,19 @@ chmod +x ./m0-poc/bundle/bin/linux_amd64/terraform
 
 `validate` 将源文件复制到临时目录，执行格式检查、本地镜像初始化、静态验证和 mock 测试。每次运行使用独立报告目录。stdout 返回 JSON，`report` 指向持久化摘要，同目录保存各阶段 Terraform 输出。退出码 0 表示全部预期用例通过，1 表示工程或测试失败，2 用于参数、运行包及环境故障。
 
+## 离线目录查询
+
+将以下命令中的 `hcs-tf` 换为当前平台程序的路径。目录查询读取固定版本的包清单和 Schema，无需启动 Terraform 或连接 HCS。
+
+```sh
+hcs-tf catalog list --bundle ./m0-poc --json
+hcs-tf catalog show hcs_vpc_subnet --bundle ./m0-poc --json
+hcs-tf catalog show hcs_vpc_subnet --kind data-source --bundle ./m0-poc --json
+hcs-tf catalog show hcs_ecs_compute_instance --bundle ./m0-poc --json
+```
+
+`list` 按名称排序，分别返回 198 个资源和 80 个数据源。`show` 默认查询资源。结果中的 `schema` 保留 Terraform 导出的必填、可选、计算属性和嵌套块。所有类型都有指向导出文件的 JSON Pointer；VPC、子网、安全组、安全组规则和 ECS 的首批条目还给出源码归档内的文档及 Go 文件路径。`notes` 收录有出处的补充约束，例如子网 CIDR 的范围和两种 ECS 安全组参数的互斥关系。未知类型返回退出码 1，参数错误、版本不匹配或目录摘要校验失败返回 2。
+
 ## 运行测试
 
 ```powershell

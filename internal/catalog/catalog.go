@@ -71,6 +71,8 @@ type Entry struct {
 	Name     string          `json:"name"`
 	Kind     string          `json:"kind"`
 	Schema   json.RawMessage `json:"schema"`
+	Sources  Sources         `json:"sources"`
+	Notes    []Note          `json:"notes,omitempty"`
 }
 
 func (c Catalog) Show(name, kind string) (Entry, error) {
@@ -82,5 +84,6 @@ func (c Catalog) Show(name, kind string) (Entry, error) {
 	if !ok {
 		return Entry{}, fmt.Errorf("unknown HCS %s %q in %s", kind, name, Version)
 	}
-	return Entry{Address, Version, name, kind, schema}, nil
+	sources, notes := sourcesFor(name, kind)
+	return Entry{Provider: Address, Version: Version, Name: name, Kind: kind, Schema: schema, Sources: sources, Notes: notes}, nil
 }
