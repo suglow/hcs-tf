@@ -36,11 +36,40 @@ func TestTerraformFailureExitCode(t *testing.T) {
 			want:   1,
 		},
 		{
+			name:  "readonly dependency lock conflict",
+			stage: "init",
+			output: `Initializing provider plugins...
+Error: Provider dependency changes detected
+Changes to the required provider dependencies were detected, but the lock file is read-only.`,
+			err:  errors.New("exit status 1"),
+			want: 1,
+		},
+		{
 			name:   "project init error",
 			stage:  "init",
 			output: `Error: Invalid provider configuration`,
 			err:    errors.New("exit status 1"),
 			want:   1,
+		},
+		{
+			name:  "structured assertion summary wins over provider text",
+			stage: "test",
+			output: `{"type":"diagnostic","diagnostic":{
+				"summary":"Test assertion failed",
+				"detail":"the provider server value is part of this assertion message"
+			}}`,
+			err:  errors.New("exit status 1"),
+			want: 1,
+		},
+		{
+			name:  "structured validation summary wins over provider text",
+			stage: "validate",
+			output: `{"valid":false,"diagnostics":[{
+				"summary":"Unsupported argument",
+				"detail":"provider server is not a valid argument for this resource"
+			}]}`,
+			err:  errors.New("exit status 1"),
+			want: 1,
 		},
 		{
 			name:   "test assertion",

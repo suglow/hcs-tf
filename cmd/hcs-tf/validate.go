@@ -91,15 +91,28 @@ func terraformFailureExitCode(stage string, output []byte, err error) int {
 	}
 
 	diagnostic := strings.ToLower(string(output) + "\n" + errText)
-	for _, marker := range []string{
-		"failed to load plugin schemas",
-		"failed to retrieve schema from provider",
-		"plugin did not respond",
-		"plugin encountered an error",
-		"provider process",
-		"error while launching plugin",
-		"provider server",
-	} {
+	if stage == "init" && containsAny(diagnostic, []string{
+		"inconsistent dependency lock file",
+		"provider dependency changes detected",
+		"lock file is read-only",
+	}) {
+		return 1
+	}
+	summaries := structuredDiagnosticSummaries(output)
+	for _, summary := range summaries {
+		if strings.EqualFold(summary, "Test assertion failed") {
+			return 1
+		}
+	}
+	for _, summary := range summaries {
+		if containsAny(strings.ToLower(summary), providerRuntimeMarkers) {
+			return 2
+		}
+	}
+	if stage == "validate" && len(summaries) != 0 {
+		return 1
+	}
+	for _, marker := range providerRuntimeMarkers {
 		if strings.Contains(diagnostic, marker) {
 			return 2
 		}
@@ -111,6 +124,52 @@ func terraformFailureExitCode(stage string, output []byte, err error) int {
 	default:
 		return 2
 	}
+}
+
+var providerRuntimeMarkers = []string{
+	"failed to load plugin schemas",
+	"failed to retrieve schema from provider",
+	"plugin did not respond",
+	"plugin encountered an error",
+	"provider process",
+	"error while launching plugin",
+	"provider server",
+}
+
+func containsAny(text string, markers []string) bool {
+	for _, marker := range markers {
+		if strings.Contains(text, marker) {
+			return true
+		}
+	}
+	return false
+}
+
+func structuredDiagnosticSummaries(data []byte) []string {
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	var summaries []string
+	for {
+		var event struct {
+			Diagnostics []struct {
+				Summary string `json:"summary"`
+			} `json:"diagnostics"`
+			Diagnostic struct {
+				Summary string `json:"summary"`
+			} `json:"diagnostic"`
+		}
+		if err := decoder.Decode(&event); err != nil {
+			break
+		}
+		for _, diagnostic := range event.Diagnostics {
+			if diagnostic.Summary != "" {
+				summaries = append(summaries, diagnostic.Summary)
+			}
+		}
+		if event.Diagnostic.Summary != "" {
+			summaries = append(summaries, event.Diagnostic.Summary)
+		}
+	}
+	return summaries
 }
 
 func validateProject(root, project, output string, r *report) (code int) {
