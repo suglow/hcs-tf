@@ -24,10 +24,13 @@ type report struct {
 
 func main() { os.Exit(run(os.Args[1:], os.Stdout)) }
 func run(args []string, out io.Writer) int {
+	if len(args) > 0 && args[0] == "catalog" {
+		return runCatalog(args[1:], out)
+	}
 	result := report{SchemaVersion: 1, Status: "failed", Stage: "usage"}
 	defer func() { json.NewEncoder(out).Encode(result) }()
 	if len(args) == 0 || (args[0] != "doctor" && args[0] != "validate") {
-		result.Detail = "expected doctor or validate"
+		result.Detail = "expected doctor, validate or catalog"
 		return 2
 	}
 	exe, err := os.Executable()

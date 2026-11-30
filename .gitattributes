@@ -1,3 +1,4 @@
 * text=auto
 *.sh text eol=lf
 *.sha256 text eol=lf
+m0-poc/bundle/catalog/providers-schema.json text eol=lf
