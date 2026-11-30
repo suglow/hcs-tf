@@ -117,6 +117,7 @@ func Build(options Options) (Result, error) {
 			"bundle/licenses/terraform-" + options.Platform + "-LICENSE.txt",
 			"bundle/licenses/hcs-LICENSE",
 			"bundle/licenses/hcs-sdk-APACHE-LICENSE.txt",
+			"bundle/licenses/third-party/THIRD_PARTY_NOTICES.md",
 			"bundle/provider-source/terraform-provider-hcs-" + versions.ProviderVersion + ".tar.gz",
 		},
 	}
@@ -200,6 +201,7 @@ func collectFiles(workspace, platform string, versions sourceManifest) ([]archiv
 	for _, spec := range []struct{ sourceDir, targetDir string }{
 		{filepath.Join(workspace, "skill", "references"), "references"},
 		{filepath.Join(workspace, "examples"), "examples"},
+		{filepath.Join(root, "bundle", "licenses", "third-party"), "bundle/licenses/third-party"},
 	} {
 		collected, err := collectDirectory(spec.sourceDir, spec.targetDir)
 		if err != nil {

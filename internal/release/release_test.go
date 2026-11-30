@@ -35,6 +35,8 @@ func writeReleaseFixture(t *testing.T) string {
 		"m0-poc/bundle/licenses/terraform-windows_amd64-LICENSE.txt":                                                          "terraform-license",
 		"m0-poc/bundle/licenses/hcs-LICENSE":                                                                                  "provider-license",
 		"m0-poc/bundle/licenses/hcs-sdk-APACHE-LICENSE.txt":                                                                   "sdk-license",
+		"m0-poc/bundle/licenses/third-party/THIRD_PARTY_NOTICES.md":                                                           "# third-party notices\n",
+		"m0-poc/bundle/licenses/third-party/sbom.json":                                                                        `{"schema_version":1}`,
 		"m0-poc/manifests/sources.json":                                                                                       `{"terraform_version":"1.17.1","hcs_provider_version":"2.4.29"}`,
 		"m0-poc/manifests/runtime.sha256":                                                                                     "hash  bin/linux_amd64/terraform\nother  bin/windows_amd64/terraform.exe\nprovider  provider-mirror/registry.terraform.io/huaweicloud/hcs/terraform-provider-hcs_2.4.29_linux_amd64.zip\n",
 		"m0-poc/manifests/upstream/terraform_1.17.1_SHA256SUMS":                                                               "fixture-terraform-checksums\n",
@@ -234,6 +236,123 @@ func TestBuildPackagesUpstreamSignatureEvidence(t *testing.T) {
 	} {
 		if !names[required] {
 			t.Errorf("archive is missing upstream signature evidence %s", required)
+		}
+	}
+}
+
+func TestBuildPackagesThirdPartyLicenseEvidence(t *testing.T) {
+	workspace := writeReleaseFixture(t)
+	result, err := Build(Options{
+		Workspace: workspace,
+		OutputDir: filepath.Join(t.TempDir(), "release"),
+		Platform:  "linux_amd64",
+		Version:   "0.1.0-test",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	archive, err := zip.OpenReader(result.Archive)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer archive.Close()
+	names := make(map[string]bool, len(archive.File))
+	for _, entry := range archive.File {
+		names[entry.Name] = true
+	}
+	for _, required := range []string{
+		"bundle/licenses/third-party/THIRD_PARTY_NOTICES.md",
+		"bundle/licenses/third-party/sbom.json",
+	} {
+		if !names[required] {
+			t.Errorf("archive is missing third-party license evidence %s", required)
+		}
+	}
+	if !slices.Contains(result.Manifest.Notices, "bundle/licenses/third-party/THIRD_PARTY_NOTICES.md") {
+		t.Errorf("manifest notices do not reference third-party license evidence: %v", result.Manifest.Notices)
+	}
+}
+
+func TestRepositoryThirdPartyEvidenceCoversBothBundledRuntimes(t *testing.T) {
+	evidenceRoot := filepath.Join("..", "..", "m0-poc", "bundle", "licenses", "third-party")
+	sbomData, err := os.ReadFile(filepath.Join(evidenceRoot, "sbom.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var sbom struct {
+		SPDXVersion string `json:"spdxVersion"`
+		DataLicense string `json:"dataLicense"`
+		Packages    []struct {
+			Name            string `json:"name"`
+			Version         string `json:"versionInfo"`
+			LicenseDeclared string `json:"licenseDeclared"`
+			ExternalRefs    []struct {
+				ReferenceType string `json:"referenceType"`
+				Locator       string `json:"referenceLocator"`
+			} `json:"externalRefs"`
+		} `json:"packages"`
+	}
+	if err := json.Unmarshal(sbomData, &sbom); err != nil {
+		t.Fatal(err)
+	}
+	if sbom.SPDXVersion != "SPDX-2.3" || sbom.DataLicense != "CC0-1.0" {
+		t.Fatalf("unexpected SPDX document header: %q %q", sbom.SPDXVersion, sbom.DataLicense)
+	}
+	type componentKey struct {
+		name    string
+		version string
+	}
+	components := make(map[componentKey]string, len(sbom.Packages))
+	for _, component := range sbom.Packages {
+		components[componentKey{name: component.Name, version: component.Version}] = component.LicenseDeclared
+		for _, reference := range component.ExternalRefs {
+			if reference.ReferenceType != "license-file" {
+				continue
+			}
+			evidencePath := filepath.Join("..", "..", reference.Locator)
+			info, err := os.Stat(evidencePath)
+			if err != nil {
+				t.Errorf("%s license file %s: %v", component.Name, reference.Locator, err)
+				continue
+			}
+			if !info.Mode().IsRegular() {
+				t.Errorf("%s license evidence is not a regular file: %s", component.Name, reference.Locator)
+			}
+		}
+	}
+	for _, required := range []componentKey{
+		{name: "hcs-tf"},
+		{name: "github.com/hashicorp/terraform", version: "1.17.1"},
+		{name: "github.com/huaweicloud/terraform-provider-hcs", version: "2.4.29"},
+		{name: "golang.org/stdlib", version: "go1.26.10"},
+		{name: "golang.org/stdlib", version: "go1.27.4"},
+		{name: "github.com/prometheus/procfs", version: "v0.21.1"},
+		{name: "github.com/Microsoft/go-winio", version: "v0.6.2"},
+		{name: "golang.org/x/sys", version: "v0.13.0"},
+	} {
+		if _, exists := components[required]; !exists {
+			t.Errorf("SBOM is missing required component %s@%s", required.name, required.version)
+		}
+	}
+	if len(sbom.Packages) < 300 {
+		t.Errorf("SBOM contains only %d components, expected the complete audited dependency graph", len(sbom.Packages))
+	}
+	for _, packageURL := range []string{
+		"pkg:golang/github.com/hashicorp/terraform@1.17.1",
+		"pkg:golang/github.com/huaweicloud/terraform-provider-hcs@2.4.29",
+		"pkg:golang/github.com/prometheus/procfs@v0.21.1",
+		"pkg:golang/github.com/Microsoft/go-winio@v0.6.2",
+	} {
+		found := false
+		for _, component := range sbom.Packages {
+			for _, reference := range component.ExternalRefs {
+				if reference.ReferenceType == "purl" && reference.Locator == packageURL {
+					found = true
+				}
+			}
+		}
+		if !found {
+			t.Errorf("SBOM is missing package reference %s", packageURL)
 		}
 	}
 }
