@@ -7,6 +7,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"hcs-tf/internal/catalog"
 )
@@ -16,8 +17,8 @@ func runCatalog(args []string, out io.Writer) int {
 		json.NewEncoder(out).Encode(report{SchemaVersion: 1, Status: "failed", Stage: stage, Detail: err.Error()})
 		return code
 	}
-	if len(args) == 0 || args[0] != "list" {
-		return fail("usage", errors.New("expected catalog list"), 2)
+	if len(args) == 0 || (args[0] != "list" && args[0] != "show") {
+		return fail("usage", errors.New("expected catalog list or catalog show NAME"), 2)
 	}
 	exe, err := os.Executable()
 	if err != nil {
@@ -27,17 +28,45 @@ func runCatalog(args []string, out io.Writer) int {
 	opts.SetOutput(io.Discard)
 	root := opts.String("bundle", filepath.Dir(exe), "package directory containing bundle and manifests")
 	opts.Bool("json", true, "emit JSON")
-	if err = opts.Parse(args[1:]); err != nil {
+	var kind, name string
+	tail := args[1:]
+	if args[0] == "show" {
+		opts.StringVar(&kind, "kind", "resource", "resource or data-source")
+		if len(tail) > 0 && !strings.HasPrefix(tail[0], "-") {
+			name, tail = tail[0], tail[1:]
+		}
+	}
+	if err = opts.Parse(tail); err != nil {
 		return fail("usage", err, 2)
 	}
-	if opts.NArg() != 0 {
+	if args[0] == "show" && name == "" && opts.NArg() == 1 {
+		name = opts.Arg(0)
+	} else if opts.NArg() != 0 {
 		return fail("usage", errors.New("unexpected catalog arguments"), 2)
+	}
+	if args[0] == "show" {
+		if name == "" {
+			return fail("usage", errors.New("catalog show requires a type name"), 2)
+		}
+		if kind != "resource" && kind != "data-source" {
+			return fail("usage", errors.New("kind must be resource or data-source"), 2)
+		}
 	}
 	c, err := catalog.Load(*root)
 	if err != nil {
 		return fail("catalog", err, 2)
 	}
-	if err = json.NewEncoder(out).Encode(c.List()); err != nil {
+	var response any
+	if args[0] == "list" {
+		response = c.List()
+	} else {
+		entry, err := c.Show(name, kind)
+		if err != nil {
+			return fail("catalog", err, 1)
+		}
+		response = entry
+	}
+	if err = json.NewEncoder(out).Encode(response); err != nil {
 		return 2
 	}
 	return 0

@@ -64,3 +64,23 @@ type Listing struct {
 func (c Catalog) List() Listing {
 	return Listing{Address, Version, slices.Sorted(maps.Keys(c.Resources)), slices.Sorted(maps.Keys(c.DataSources))}
 }
+
+type Entry struct {
+	Provider string          `json:"provider"`
+	Version  string          `json:"provider_version"`
+	Name     string          `json:"name"`
+	Kind     string          `json:"kind"`
+	Schema   json.RawMessage `json:"schema"`
+}
+
+func (c Catalog) Show(name, kind string) (Entry, error) {
+	entries := c.Resources
+	if kind == "data-source" {
+		entries = c.DataSources
+	}
+	schema, ok := entries[name]
+	if !ok {
+		return Entry{}, fmt.Errorf("unknown HCS %s %q in %s", kind, name, Version)
+	}
+	return Entry{Address, Version, name, kind, schema}, nil
+}
