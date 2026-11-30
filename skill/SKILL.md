@@ -42,14 +42,29 @@ Keep the JSON stdout, `generation-report.json`, validation report, and stage out
 
 ## Repair within the agreed bound
 
-Allow at most three repair rounds. For each round:
+Before the first repair round, turn the customer's confirmed relationships into a separate acceptance specification. It must contain every intended reference, including relationships that the first candidate is known to omit. State the confirmed outcome in `--intent`. Run:
 
-1. Use the failing stage, file, line, resource address, and assertion from the diagnostics.
-2. Change only the source `spec.json` when the intended design is known.
-3. Generate into a new `project-rN` directory.
-4. Run the complete `validate` command again.
+```text
+hcs-tf repair init --expected-spec <confirmed-spec.json> --intent "<confirmed relationship>" --out <repair-session> --json
+```
 
-Preserve intended references and assertions. A repaired project is complete only when the full validation command passes. Stop and hand off when the intended relationship is unknown, the same diagnostic repeats without a meaningful spec change, or round three still fails.
+Initialization validates the confirmed specification and stores its specification and generated assertion under `confirmed/`. Later rounds use that stored assertion. Never derive a pass assertion from a candidate specification that may have dropped a customer-confirmed relationship.
+
+For each candidate round, change the source candidate spec and run:
+
+```text
+hcs-tf repair run --session <repair-session> --spec <candidate-rN.json> --json
+```
+
+The command generates a fresh `round-N/project`, replaces its test with the immutable confirmed assertion, runs the full validation pipeline, and records the result. Inspect `session.json` and, when final, `handoff.json`. Do not edit files under `confirmed/`.
+
+Allow at most three rounds. Stop and hand off when:
+
+- `status` becomes `handoff` with `handoff_reason=repeated_diagnostic_without_meaningful_change`, which occurs on the second round when the diagnostic fingerprint repeats and the candidate has no material semantic change;
+- `status` becomes `handoff` with `handoff_reason=round_limit_reached` after the third round;
+- the intended relationship is unknown or a runtime failure prevents complete validation.
+
+A repaired project is complete only when `status=passed`, the full validation passed, and the test count is expected equals passed. Preserve every round's spec, generation result, validation diagnostics, report path, diagnostic fingerprint, and meaningful-change decision. See [the repair protocol](references/repair-protocol.md) for the file contract and reason codes.
 
 ## Deliver
 
@@ -58,7 +73,8 @@ Return a compact handoff containing:
 - status and project path
 - exact `hcs-tf`, Terraform, Provider, host OS, and architecture
 - commands and exit codes
-- each repair diagnosis and spec change
+- confirmed intent, confirmed specification and assertion SHA256 values
+- each repair diagnosis, semantic fingerprint, meaningful-change result, and spec change
 - validation report path, expected/passing test counts, and remaining diagnostics
 - supplied, derived, and unresolved inputs or relationships
 - mock-plan scope and the assets requiring review before real deployment

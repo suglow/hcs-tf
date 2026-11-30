@@ -86,13 +86,16 @@ func runWithExecutable(args []string, out io.Writer, executable string) int {
 	if len(args) > 0 && args[0] == "generate" {
 		return runGenerateWithExecutable(args[1:], out, executable)
 	}
+	if len(args) > 0 && args[0] == "repair" {
+		return runRepairWithExecutable(args[1:], out, executable)
+	}
 	if len(args) > 0 && args[0] == "version" {
 		return runVersion(args[1:], out)
 	}
 	result := report{SchemaVersion: 1, Status: "failed", Stage: "usage"}
 	defer func() { json.NewEncoder(out).Encode(result) }()
 	if len(args) == 0 || (args[0] != "doctor" && args[0] != "validate") {
-		result.Detail = "expected doctor, validate, generate, catalog or version"
+		result.Detail = "expected doctor, validate, generate, repair, catalog or version"
 		return 2
 	}
 	flags := flag.NewFlagSet(args[0], flag.ContinueOnError)

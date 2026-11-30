@@ -77,9 +77,9 @@ Windows 包内 `SKILL.md` 分别从纯文本需求和 Mermaid 架构图形成 sp
 
 可修复场景保留架构图中的完整预期断言，第一轮 spec 遗漏 ECS 的 `admin.id` 安全组引用。`validate` 在 `test` 阶段返回 1，诊断指出集合必须恰好包含 2 个成员。第二轮只向源 spec 增加该引用并生成新目录，完整验证返回 0，结果为 1/1。
 
-持续失败场景保留原始文本需求与预期断言，三轮 spec 均遗漏租户运维安全组的 `$var` 引用，只修改不相关的说明字段。每轮均先重新生成再运行完整验证，三次都在 `workspace`、`preflight`、`integrity`、`fmt`、`init` 和 `validate` 通过后于 `test` 阶段返回 1。诊断均为 `hcs_ecs_compute_instance.app_01.security_group_ids must contain exactly 2 requested element(s).`，因此第三轮后按上限交接，没有继续重复。
+持续失败场景三轮都在 `test` 阶段返回同一诊断，每轮仅修改不相关的说明字段。该历史脚本在第三轮后才以“达到上限”交接，不符合当前修复协议。第二轮已经出现相同诊断且 spec 无实质语义变化，应立即以 `repeated_diagnostic_without_meaningful_change` 交接，因此这一 m4k 结果不再作为 Agent 交接验收证据。
 
-该结果验证了 Skill 描述的两轮可修复和三轮持续失败流程。轮次摘要、spec 摘要、验证报告路径和交接内容保存在本机 `dist/m4k-acceptance-win/repair-fixable/handoff.json` 与 `dist/m4k-acceptance-win/repair-persistent/handoff.json`。
+上述历史文件保留在本机 `dist/m4k-acceptance-win/repair-fixable/handoff.json` 与 `dist/m4k-acceptance-win/repair-persistent/handoff.json`，仅用于追溯。新的 `hcs-tf repair` 流程先固定客户确认的 spec 与断言，再对每轮候选执行独立复验，并以 `session.json`/`handoff.json` 中的状态机结果作为正式地交接受依据。
 
 ## 早期 m4f Agent 验收
 

@@ -73,7 +73,7 @@ Supported variable types are `string`, `number`, `bool`, `list(string)`, `set(st
 
 The generator rejects unknown or computed-only attributes, missing required attributes, unknown blocks, missing required blocks, duplicate logical IDs, dangling references, malformed expressions, and unknown variables. Terraform `validate` and mock plan run after generation for Provider-level rules.
 
-Generated tests always use the default HCS `mock_provider`, `command = plan`, per-resource plan overrides, and assertions derived from `$ref`. Assertion paths follow Provider block nesting modes, including projections for `set` blocks. Repair the spec when a relationship is wrong. Preserve the assertions during repair.
+Generated tests always use the default HCS `mock_provider`, `command = plan`, per-resource plan overrides, and assertions derived from `$ref`. Assertion paths follow Provider block nesting modes, including projections for `set` blocks. During repair, first generate and validate an acceptance test from the customer-confirmed specification, then copy that immutable assertion into every freshly generated candidate project. Do not regenerate expected assertions from a candidate that may have omitted a confirmed relationship. Use the packaged `repair` command described in the Skill.
 
 ## Suggested input questions
 

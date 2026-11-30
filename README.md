@@ -31,6 +31,18 @@ chmod +x ./m0-poc/bundle/bin/linux_amd64/terraform
 
 `validate` 将源文件复制到临时目录，执行格式检查、本地镜像初始化、静态验证和 mock 测试。每次运行使用独立报告目录。stdout 返回 JSON，`report` 指向持久化摘要，同目录保存各阶段 Terraform 的 stdout 和 stderr。报告包含唯一 `run_id`、CLI/Terraform/Provider 版本、平台、有序阶段状态、退出码、耗时、原始诊断和资源地址，Agent 可据此区分可修复工程错误与运行环境故障。退出码 0 表示全部预期用例通过，1 表示工程或测试失败，2 用于参数、运行包及环境故障。
 
+## 受控修复轮次
+
+`repair` 把客户已确认的资源关系保存为独立验收依据。先提供一份包含全部已确认关系的 `confirmed-spec.json`，再提交每轮候选 spec。初始化会生成并验证确认工程，保存其测试及摘要。每个后续轮次重新生成候选工程，但不采用候选工程自行生成的断言，而是复制确认工程中的不可变测试后执行完整验证。
+
+```powershell
+./dist/hcs-tf.exe repair init --bundle ./m0-poc --expected-spec ./confirmed-spec.json --intent "应用子网必须属于边界 VPC" --out ./runs/repair-session --json
+./dist/hcs-tf.exe repair run --bundle ./m0-poc --session ./runs/repair-session --spec ./candidate-r1.json --json
+./dist/hcs-tf.exe repair run --bundle ./m0-poc --session ./runs/repair-session --spec ./candidate-r2.json --json
+```
+
+`session.json` 记录确认 spec 和断言摘要、每轮 spec 摘要、语义指纹、诊断指纹、实质性修改判断、生成结果和验证证据。`handoff.json` 在通过或交接时生成。第二轮重复相同诊断且没有实质语义变化时提前以 `repeated_diagnostic_without_meaningful_change` 交接；三轮均有实质修改但第三轮仍失败时以 `round_limit_reached` 交接。运行环境故障以 `runtime_failure` 交接。详细契约见 [修复协议](skill/references/repair-protocol.md)。
+
 ## 离线目录查询
 
 将以下命令中的 `hcs-tf` 换为当前平台程序的路径。目录查询读取固定版本的包清单和 Schema，无需启动 Terraform 或连接 HCS。
@@ -125,7 +137,7 @@ go build -o ./dist/hcs-release.exe ./cmd/hcs-release
 
 2026-11-30 的最终本地候选 `0.1.0-m4k` 由该脚本从提交 `6b33a6c` 生成，包含最终自审对集合成员数量、包内 Provider 锁错误分类和 SBOM 路径边界等修复。三个归档各有 416 个条目，`release.json` 分别记录 415 个载荷文件。包内 SPDX 2.3 SBOM 覆盖 312 个软件包、332 条依赖关系和 388 个许可证或声明文件，388 条 `license-file` 引用均在各自归档内唯一解析。跨平台 Provider 锁包含 Windows 与 Linux 两个 `h1` 校验值。两次独立构建的三个归档逐字节一致。
 
-Windows ZIP 解压到含中文和空格且全部文件设为只读的目录后，包内 416 个文件在验收前后保持逐文件 SHA256 一致。包外工作目录中的 `version`、允许本机回环的 `doctor`、目录查询和 1/1 mock plan 均通过，文本与 Mermaid 架构图 run ID 分别为 `ec60f2fee615d94419ba2afb7d041b47` 和 `052d6bd4868f0289c173c3ac1b5d0737`。只读包再次生成并验证的 run ID 为 `f924de2e67fb43b8fe01eef3d9d55b94`。可修复场景在第 2 轮通过，持续失败场景在第 3 轮以相同关联诊断交接。Linux `.tar.gz` 仅使用 WSL2 Ubuntu 26.04 来宾自带的 `tar` 解开，与同版本 ZIP 的 416 个文件逐文件内容和权限一致，并在仅启用回环且 `PATH=/nonexistent` 的网络命名空间中通过默认入口、`version`、目录查询、`doctor`、生成 7 个资源、5 个引用和 1/1 mock plan，run ID 为 `0625b668e05177ef6876d6a409b99e44`。两套官方 SHA256 清单分别由 HashiCorp 与 HCS 发布密钥完成 GPG 验签，签名证据随两个平台的包分发。
+Windows ZIP 解压到含中文和空格且全部文件设为只读的目录后，包内 416 个文件在验收前后保持逐文件 SHA256 一致。包外工作目录中的 `version`、允许本机回环的 `doctor`、目录查询和 1/1 mock plan 均通过，文本与 Mermaid 架构图 run ID 分别为 `ec60f2fee615d94419ba2afb7d041b47` 和 `052d6bd4868f0289c173c3ac1b5d0737`。只读包再次生成并验证的 run ID 为 `f924de2e67fb43b8fe01eef3d9d55b94`。m4k 的持续失败脚本在第二轮已收到相同诊断且 spec 无实质变化，却继续到第三轮，因此其修复交接结果已废止，新候选必须使用 `hcs-tf repair` 状态机重新验收。Linux `.tar.gz` 仅使用 WSL2 Ubuntu 26.04 来宾自带的 `tar` 解开，与同版本 ZIP 的 416 个文件逐文件内容和权限一致，并在仅启用回环且 `PATH=/nonexistent` 的网络命名空间中通过默认入口、`version`、目录查询、`doctor`、生成 7 个资源、5 个引用和 1/1 mock plan，run ID 为 `0625b668e05177ef6876d6a409b99e44`。两套官方 SHA256 清单分别由 HashiCorp 与 HCS 发布密钥完成 GPG 验签，签名证据随两个平台的包分发。
 
 | 最终候选归档 | SHA256 |
 | --- | --- |

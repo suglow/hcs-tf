@@ -1,0 +1,59 @@
+# Repair protocol
+
+The repair flow protects customer-confirmed relationships from being weakened by a candidate specification.
+
+## Establish the confirmed expectation
+
+Create `confirmed-spec.json` from the customer's confirmed requirement, independently of the first candidate to repair. Keep the intent short and explicit.
+
+```text
+hcs-tf repair init --expected-spec confirmed-spec.json --intent "app.security_group_ids must contain web.id and the tenant operations security group" --out repair-session --json
+```
+
+Successful initialization:
+
+- generates and validates `confirmed/project`;
+- stores `confirmed/spec.json`;
+- stores the independently generated `confirmed/mock.tftest.hcl`;
+- records SHA256 values for the confirmed spec and assertion;
+- writes `session.json` with `status=ready`.
+
+If the confirmed specification itself fails, initialization returns a nonzero code and writes `status=handoff` with `handoff_reason=confirmed_expectation_failed`.
+
+## Run a candidate round
+
+Create one candidate spec for each round. Run at most three rounds.
+
+```text
+hcs-tf repair run --session repair-session --spec candidate-r1.json --json
+```
+
+Each run:
+
+1. verifies that the confirmed spec and assertion have not changed;
+2. creates a new `round-N/` directory;
+3. stores the exact candidate spec;
+4. generates a fresh `round-N/project`;
+5. copies `confirmed/mock.tftest.hcl` over the generated test;
+6. runs the complete validation pipeline;
+7. records the validation report, diagnostics, diagnostic fingerprint, semantic fingerprint, and meaningful-change result;
+8. writes `session.json`, plus `handoff.json` when the session becomes final.
+
+## Decisions
+
+| `status` | `handoff_reason` | Meaning |
+| --- | --- | --- |
+| `needs_repair` | omitted | A substantive change was attempted and another round is allowed. |
+| `passed` | omitted | The confirmed assertion and full validation passed. |
+| `handoff` | `repeated_diagnostic_without_meaningful_change` | The second round repeated the previous diagnostic fingerprint and repair-relevant specification content did not change. |
+| `handoff` | `round_limit_reached` | The third completed round still failed. |
+| `handoff` | `runtime_failure` | Terraform or Provider execution failed and cannot be repaired as a Terraform project defect. |
+| `handoff` | `confirmed_expectation_failed` | The independently confirmed specification did not pass. |
+
+The semantic fingerprint ignores top-level display names, resource ordering, and descriptions. It includes resource identity and types, arguments, blocks, variables, and `$ref`/`$var` relationships. This prevents changing only documentation text from extending a repeated diagnostic to a third round.
+
+The diagnostic fingerprint uses diagnostic severity, summary, detail, and resource address. Source locations are excluded so line movement in a regenerated test does not look like a different defect.
+
+## Required handoff evidence
+
+`handoff.json` contains the confirmed intent and asset paths, expected-validation result, every completed round, semantic and diagnostic fingerprints, meaningful-change decisions, generation reports, validation summaries, and the final status and reason. Treat it as the machine-readable repair record and retain the referenced directories and reports.
