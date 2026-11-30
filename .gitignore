@@ -1,0 +1,10 @@
+/.dev/
+/dist/
+/runs/
+/hcs-terraform-m0-poc.zip
+/m0-poc/bundle/bin/
+/m0-poc/bundle/provider-mirror/
+/m0-poc/bundle/provider-source/
+/m0-poc/reports/*/
+/m0-poc/downloads/
+**/.terraform/

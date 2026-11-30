@@ -1,0 +1,4 @@
+1eaecd79a92a0114d70017b5d5e274c12e5b4561d971ff0b5e24073cddd287dc  bin/linux_amd64/terraform
+f0726de108a9e522a12718ed3f2d1dbbab7c8ef6dae168ab27018d7f22d8e4d4  provider-mirror/registry.terraform.io/huaweicloud/hcs/terraform-provider-hcs_2.4.29_linux_amd64.zip
+c152bb0160650828f9b8ec0f43b85ecbcc4af0ee9f1f01ea69271be769a06901  bin/windows_amd64/terraform.exe
+7b76c33e4489b43f841a4b75611b6d8481bd9542fa65658af3294ebbce18d71b  provider-mirror/registry.terraform.io/huaweicloud/hcs/terraform-provider-hcs_2.4.29_windows_amd64.zip

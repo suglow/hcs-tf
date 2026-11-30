@@ -1,0 +1,55 @@
+{
+    "os_version":  "10.0.26300.0",
+    "hcs_provider_version":  "2.4.29",
+    "steps":  [
+                  {
+                      "exit_code":  0,
+                      "name":  "runtime_sha256"
+                  },
+                  {
+                      "exit_code":  0,
+                      "name":  "version"
+                  },
+                  {
+                      "exit_code":  0,
+                      "name":  "vpc-init"
+                  },
+                  {
+                      "exit_code":  0,
+                      "name":  "hcs-schema"
+                  },
+                  {
+                      "exit_code":  0,
+                      "name":  "vpc-fmt"
+                  },
+                  {
+                      "exit_code":  0,
+                      "name":  "vpc-validate"
+                  },
+                  {
+                      "exit_code":  0,
+                      "name":  "vpc-test"
+                  },
+                  {
+                      "exit_code":  0,
+                      "name":  "subnet-init"
+                  },
+                  {
+                      "exit_code":  0,
+                      "name":  "subnet-fmt"
+                  },
+                  {
+                      "exit_code":  0,
+                      "name":  "subnet-validate"
+                  },
+                  {
+                      "exit_code":  0,
+                      "name":  "subnet-test"
+                  }
+              ],
+    "status":  "passed",
+    "platform":  "windows_amd64",
+    "evidence_directory":  "windows-c874ecc35ca743a38bf32c8158284dc2",
+    "terraform_version":  "1.17.1",
+    "failure":  null
+}

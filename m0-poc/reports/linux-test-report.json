@@ -1,0 +1,22 @@
+{
+  "status": "passed",
+  "last_stage": "subnet-test",
+  "platform": "linux_amd64",
+  "kernel": "6.12.115-0-virt",
+  "terraform_version": "1.17.1",
+  "hcs_provider_version": "2.4.29",
+  "evidence_directory": "linux-XXCokDLi",
+  "steps": [
+    {"name": "runtime_sha256", "exit_code": 0},
+    {"name": "version", "exit_code": 0},
+    {"name": "vpc-init", "exit_code": 0},
+    {"name": "hcs-schema", "exit_code": 0},
+    {"name": "vpc-fmt", "exit_code": 0},
+    {"name": "vpc-validate", "exit_code": 0},
+    {"name": "vpc-test", "exit_code": 0},
+    {"name": "subnet-init", "exit_code": 0},
+    {"name": "subnet-fmt", "exit_code": 0},
+    {"name": "subnet-validate", "exit_code": 0},
+    {"name": "subnet-test", "exit_code": 0}
+  ]
+}

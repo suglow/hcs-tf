@@ -1,0 +1,27 @@
+{
+    "os_version":  "10.0.26300.0",
+    "hcs_provider_version":  "2.4.29",
+    "steps":  [
+                  {
+                      "exit_code":  0,
+                      "name":  "runtime_sha256"
+                  },
+                  {
+                      "exit_code":  0,
+                      "name":  "version"
+                  },
+                  {
+                      "exit_code":  0,
+                      "name":  "vpc-init"
+                  },
+                  {
+                      "exit_code":  1,
+                      "name":  "hcs-schema"
+                  }
+              ],
+    "status":  "failed",
+    "platform":  "windows_amd64",
+    "evidence_directory":  "windows-64f3b9c8f9aa457a9bcc4dc6c273f594",
+    "terraform_version":  "1.17.1",
+    "failure":  "hcs-schema exited with 1. See C:\\Users\\admin\\hcs-tf\\m0-poc\\reports\\windows-64f3b9c8f9aa457a9bcc4dc6c273f594."
+}
