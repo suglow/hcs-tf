@@ -117,13 +117,13 @@ go vet ./...
 开发机在项目根目录执行：
 
 ```powershell
-./build/release.ps1 -Version 0.1.0-m4o -OutputDirectory ./dist/releases-m4o
+./build/release.ps1 -Version 0.1.0-m4p -OutputDirectory ./dist/releases-m4p
 ```
 
 脚本交叉编译两个平台的 `hcs-tf`，再调用 `hcs-release` 分别生成 ZIP 和 SHA256 sidecar。故障诊断时也可在 Windows 开发机显式交叉构建，并让发布工具按宿主平台运行：
 
 ```powershell
-$releaseVersion = '0.1.0-m4o'
+$releaseVersion = '0.1.0-m4p'
 $env:GOOS = 'windows'
 $env:GOARCH = 'amd64'
 go build -ldflags "-X main.Version=$releaseVersion" -o ./dist/windows_amd64/hcs-tf.exe ./cmd/hcs-tf
@@ -137,7 +137,7 @@ go build -o ./dist/hcs-release.exe ./cmd/hcs-release
 
 发布工具会检查 CLI 是目标平台的 AMD64 格式，错配时不会生成归档。每个包只在 `bin/<platform>/` 中放当前平台的 CLI，在 `bundle/bin/<platform>/` 和 Provider 镜像中放当前平台的固定运行时，并包含 `SKILL.md`、spec 参考、示例、198/80 项目录、HCS Provider 2.4.29 源码归档、上游许可证、来源清单、兼容性及许可证报告。`manifests/upstream/` 还携带 Terraform 与 Provider 的官方 SHA256 清单、分离签名、公钥和验签报告。Linux 同时生成 ZIP 和系统 `tar` 可直接解开的 `.tar.gz`，Windows 生成 ZIP。`release.json` 记录包内逐文件 SHA256。归档使用固定时间戳和排序后的条目，同一输入可重复生成相同字节。
 
-当前候选 `0.1.0-m4o` 随包提供项目 MIT 正文、第三方许可索引和更新后的 SPDX 清单。上一候选 `0.1.0-m4n` 的确认值、交接恢复和错误分类修复继续包含在本次构建中。[MIT 分发复核](reports/m4-distribution-license-review.md) · [m4n 技术基线](reports/m4-release-acceptance.md)
+当前候选 `0.1.0-m4p` 在修复会话中拒绝未确认的资源，并支持保存故障后的原轮次重试。归档附带项目 MIT 正文、第三方许可索引及 SPDX 清单。[最终候选验收](reports/m4p-final-acceptance.md) · [MIT 分发复核](reports/m4-distribution-license-review.md)
 
 上一候选 `0.1.0-m4m` 的文本与架构图建模记录见 [Windows 候选包验收](reports/windows-candidate-acceptance.md)。
 
@@ -151,7 +151,7 @@ Windows ZIP 解压到含中文和空格且全部文件设为只读的目录后�
 | Linux AMD64 ZIP | `9770a68e10fe7a1ea3dce93143399ffe9662838370f4796a0343795aeffa108f` |
 | Linux AMD64 tar.gz | `3ef7dd3d010cfc7f45f419bfc7eb77828b2c4c8b48637aedf9bf9745c29880d2` |
 
-`m4n` 已通过目标 Agent 验收，以及独立 Windows Sandbox 和 Alpine Linux 来宾的离线验收。后续 MIT 发行候选及第三方许可复核见分发审查记录。获准真实 HCS 租户的 apply/destroy 按设计进入单独的部署验收。[M4 发布验收](reports/m4-release-acceptance.md) · [分发许可复核](reports/m4-distribution-license-review.md)
+历史候选 `m4n` 的目标 Agent 和双平台离线验收记录仍可追溯。获准真实 HCS 租户的 apply/destroy 按设计进入单独的部署验收。[m4n 技术基线](reports/m4-release-acceptance.md)
 
 `0.1.0-m4k` 保留为修复前候选历史基线，`0.1.0-m4j` 保留为上一候选历史基线，`0.1.0-m4i` 保留为更早的修复前基线。早期 m4f Agent 验收只使用当时的包内 Skill 和工具完成 VPC＋子网路径，结果单列在发布候选报告中，不计入 m4l 的双输入验收。实测摘要见 [发布候选报告](reports/release-candidate.md)、[Linux 运行时验收](reports/linux-runtime-acceptance.md) 和包内 `reports/upstream-signatures.md`。
 

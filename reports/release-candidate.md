@@ -1,10 +1,10 @@
 # HCS Terraform 历史候选 `0.1.0-m4l`
 
-当前候选为 `0.1.0-m4o`，原创项目采用 MIT，按独立免费离线包交付。[许可复核及 m4o 归档摘要](m4-distribution-license-review.md) · [m4n 技术验收基线](m4-release-acceptance.md)
+当前候选为 `0.1.0-m4p`，原创项目采用 MIT，按独立免费离线包交付。[当前候选验收及归档摘要](m4p-final-acceptance.md) · [许可复核](m4-distribution-license-review.md)
 
 后续 Windows 审查修复及原始输入建模验收记录见 [Windows 候选包 0.1.0-m4m](windows-candidate-acceptance.md)。
 
-验收日期为 2026 年 11 月 30 日。候选包由 `build/release.ps1` 从提交 `ba88085` 生成，构建工具为 Go 1.27.4，运行输入固定为 Terraform 1.17.1、HCS Provider 2.4.29 和本地 Provider 镜像。该候选包含集合语义、Provider 锁、诊断分类、报告持久化、独立确认断言、重复诊断早停、三轮上限和确认 spec 失败交接等修复，因此取代 `0.1.0-m4k` 作为当前候选。
+本页历史候选 `0.1.0-m4l` 的验收日期为 2026 年 11 月 30 日。候选包由 `build/release.ps1` 从提交 `ba88085` 生成，构建工具为 Go 1.27.4，运行输入固定为 Terraform 1.17.1、HCS Provider 2.4.29 和本地 Provider 镜像。该候选包含集合语义、Provider 锁、诊断分类、报告持久化、独立确认断言、重复诊断早停、三轮上限和确认 spec 失败交接等修复，当时取代了 `0.1.0-m4k`。
 
 ## 归档
 

@@ -2,6 +2,8 @@
 
 审查对象为已通过技术验收的 `0.1.0-m4n` Windows ZIP、Linux ZIP 和 Linux tar.gz，以及采用 MIT 后重建的 `0.1.0-m4o` 候选。已确认交付方式为面向客户的独立免费离线包，无付费支持、收费捆绑或托管运行。客户在自己的环境中生成和 mock 验证 HCS Terraform 工程。[M4 技术验收及候选摘要](m4-release-acceptance.md)
 
+最终候选 `0.1.0-m4p` 的第三方载荷与 `m4o` 逐字节一致。三个最终归档的摘要和许可证引用复核见验收记录。[m4p 最终候选验收](m4p-final-acceptance.md)
+
 ## 第三方组件
 
 | 组件 | 条款与发行核对 |

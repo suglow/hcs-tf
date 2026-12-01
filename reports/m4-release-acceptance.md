@@ -57,7 +57,7 @@ WSB 配置、来宾环境、控制台记录与原始报告已保存到 `runs/m4-
 
 ## 证据校验
 
-本报告保留 `m4n` 的目标 Agent 和两个独立来宾证据。`reports/m4-release-acceptance.json` 跟踪当前候选的归档 SHA256 和两平台的 mock plan。运行 `TestCurrentCandidateAcceptanceEvidence` 时，`HCS_TF_TEST_CURRENT_CANDIDATE_DIR` 指向归档目录，`HCS_TF_TEST_ACCEPTANCE_RUNS` 指向本机 `runs/` 根目录，可核对归档本体、sidecar、版本、平台和报告 run ID。[当前候选复验](m4-distribution-license-review.md)
+本报告保留 `m4n` 的目标 Agent 和两个独立来宾证据。`reports/m4-release-acceptance.json` 跟踪当前候选的归档 SHA256 和两平台的 mock plan。运行 `TestCurrentCandidateAcceptanceEvidence` 时，`HCS_TF_TEST_CURRENT_CANDIDATE_DIR` 指向归档目录，`HCS_TF_TEST_ACCEPTANCE_RUNS` 指向本机 `runs/` 根目录，可核对归档本体、sidecar、版本、平台和报告 run ID。[当前候选复验](m4p-final-acceptance.md)
 
 ## 免费分发的权属确认
 
