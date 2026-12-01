@@ -1,16 +1,16 @@
 {
-  "version": "0.1.0-m4n",
+  "version": "0.1.0-m4o",
   "terraform": "1.17.1",
   "provider": "2.4.29",
   "archives": {
-    "hcs-terraform_0.1.0-m4n_windows_amd64.zip": "90399334e1d72ad8f58fe503dc266f7c0ef2eea5a4b15707425681acaf187dff",
-    "hcs-terraform_0.1.0-m4n_linux_amd64.zip": "b5de83cdc412857cb4b5ddc0c9a7fbc0a75ade8a6f7e9bc440efb9a8f785770b",
-    "hcs-terraform_0.1.0-m4n_linux_amd64.tar.gz": "467cf19c7bf820746c0eca588d7a59d54b22da4fbbbb76d26c3d93c54f8a0d08"
+    "hcs-terraform_0.1.0-m4o_windows_amd64.zip": "7a98689803f953b962e01d9add9c3ed1bfc4e2ba6e7cad60a05ebc175a6cd176",
+    "hcs-terraform_0.1.0-m4o_linux_amd64.zip": "056659f9317cf9cb3bf68ff7a676abca0f591be23a60cdf0537f1b0e245f344f",
+    "hcs-terraform_0.1.0-m4o_linux_amd64.tar.gz": "96345a1870666530f14142ef2577c2e8990ad3f0db3d82d1b04f554b0f18d979"
   },
   "runs": [
-    {"platform":"windows_amd64","input":"text","run_id":"8d58539e989e0e0031a1a4107f21006f","evidence":"m4-windows-sandbox/clean/output/work/validation/hcs-run-8d58539e989e0e0031a1a4107f21006f-4016242423/report.json"},
-    {"platform":"windows_amd64","input":"diagram","run_id":"095817cf86b3db9c075eaeda12af86d7","evidence":"m4-windows-sandbox/clean/output/work/validation/hcs-run-095817cf86b3db9c075eaeda12af86d7-1229147718/report.json"},
-    {"platform":"linux_amd64","input":"text","run_id":"3b55af1e0cd7d1e01869b56e7bbd17ee","evidence":"m4-release-acceptance/alpine-results/text-validate.json"},
-    {"platform":"linux_amd64","input":"diagram","run_id":"9f04d714d648cf3fcb9396b882c4a6ab","evidence":"m4-release-acceptance/alpine-results/diagram-validate.json"}
+    {"platform":"windows_amd64","input":"text","run_id":"cd031e7ff8467998e08c5607ea0bee0d","evidence":"m4-license-review/m4o-windows/output/work/validation/hcs-run-cd031e7ff8467998e08c5607ea0bee0d-1888365331/report.json"},
+    {"platform":"windows_amd64","input":"diagram","run_id":"e8c3c53c30df350b02c6f62a8581d6c9","evidence":"m4-license-review/m4o-windows/output/work/validation/hcs-run-e8c3c53c30df350b02c6f62a8581d6c9-1197308358/report.json"},
+    {"platform":"linux_amd64","input":"text","run_id":"d16aadf9450cdd029e93913452a3fdd2","evidence":"m4-license-review/linux-results/spec-text-validate.log.json"},
+    {"platform":"linux_amd64","input":"diagram","run_id":"04655c0dbe2d79cdbb68bb96ae460e50","evidence":"m4-license-review/linux-results/spec-diagram-validate.log.json"}
   ]
 }

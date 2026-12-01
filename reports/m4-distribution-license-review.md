@@ -17,3 +17,24 @@
 
 - 原创 CLI、Skill 文档和示例采用 **MIT**。标准正文在仓库和发行包根目录，SPDX 节点 `hcs-tf` 声明及结论均为 `MIT` 并引用根目录 `LICENSE`。未提供具体版权主体名称，版权行用 `the hcs-tf copyright holders` 指代实际权利人，年份按首发记录使用 2026。[MIT 正文](../LICENSE) · [OSI 的 MIT 许可证说明](https://opensource.org/license/mit)
 - 第三方组件继续分别适用各自许可证。发行方按已确认的独立免费离线交付方式签收技术复核及最终归档摘要。若实际加入付费支持、收费捆绑或托管运行，按新模式复核 Terraform 许可。
+
+## 新候选归档
+
+`0.1.0-m4o` 由提交 `14713d6` 构建。以下三个归档均通过 sidecar、逐文件 SHA256、根目录许可证和 SPDX 核验。每个归档的 388 条许可证引用全部可解析，其中项目引用指向根目录 `LICENSE`。与 `m4n` 逐内容对照，Terraform 二进制、Provider 镜像、Provider 源码和 387 份第三方许可及声明的字节一致。
+
+| 归档 | 字节数 | SHA256 |
+|---|---:|---|
+| Windows AMD64 ZIP | 61543594 | `7a98689803f953b962e01d9add9c3ed1bfc4e2ba6e7cad60a05ebc175a6cd176` |
+| Linux AMD64 ZIP | 60175687 | `056659f9317cf9cb3bf68ff7a676abca0f591be23a60cdf0537f1b0e245f344f` |
+| Linux AMD64 tar.gz | 57237397 | `96345a1870666530f14142ef2577c2e8990ad3f0db3d82d1b04f554b0f18d979` |
+
+## m4o 离线复验
+
+全新 Windows Sandbox AMD64 build 26100 和 WSL Linux AMD64 的仅回环网络命名空间均通过包内入口、MIT 和 SPDX 检查、`doctor`、目录查询、生成及 mock plan。两端安装目录只读，各 418 个文件的摘要在运行前后保持一致。Linux ZIP 与 tar.gz 的文件内容和权限相同。
+
+| 平台 | 文本 mock plan | 架构图 mock plan |
+|---|---|---|
+| Windows Sandbox | 1/1，`cd031e7ff8467998e08c5607ea0bee0d` | 1/1，`e8c3c53c30df350b02c6f62a8581d6c9` |
+| WSL Linux | 1/1，`d16aadf9450cdd029e93913452a3fdd2` | 1/1，`04655c0dbe2d79cdbb68bb96ae460e50` |
+
+Windows Sandbox 和 WSL 均复验了错端口、错连 VPC、纠正后通过及重复错误提前交接。WSL 另复验了三轮上限、交接写入失败恢复和工作目录错误分类。全量 Go 测试和 `go vet` 通过。报告和归档证据位于 `runs/m4-license-review/`。

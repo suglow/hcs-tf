@@ -1,6 +1,6 @@
 # HCS Terraform 历史候选 `0.1.0-m4l`
 
-当前候选为 `0.1.0-m4n`。归档摘要和五项审查意见的复验结果见 [m4n 回归](m4n-candidate-acceptance.md)。目标 Agent、独立 Windows 与 Linux 来宾和发布签收状态见 [M4 发布验收](m4-release-acceptance.md)。
+当前候选为 `0.1.0-m4o`，原创项目采用 MIT，按独立免费离线包交付。[许可复核及 m4o 归档摘要](m4-distribution-license-review.md) · [m4n 技术验收基线](m4-release-acceptance.md)
 
 后续 Windows 审查修复及原始输入建模验收记录见 [Windows 候选包 0.1.0-m4m](windows-candidate-acceptance.md)。
 
