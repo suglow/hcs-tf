@@ -1,5 +1,7 @@
 # HCS Terraform 发布候选 `0.1.0-m4l`
 
+后续 Windows 审查修复及原始输入建模验收记录见 [Windows 候选包 0.1.0-m4m](windows-candidate-acceptance.md)。
+
 验收日期为 2026 年 11 月 30 日。候选包由 `build/release.ps1` 从提交 `ba88085` 生成，构建工具为 Go 1.27.4，运行输入固定为 Terraform 1.17.1、HCS Provider 2.4.29 和本地 Provider 镜像。该候选包含集合语义、Provider 锁、诊断分类、报告持久化、独立确认断言、重复诊断早停、三轮上限和确认 spec 失败交接等修复，因此取代 `0.1.0-m4k` 作为当前候选。
 
 ## 归档
@@ -61,7 +63,7 @@ Windows ZIP、Linux ZIP 和 Linux tar.gz 均包含当前平台的 `hcs-tf` 和 T
 
 ## 文本与 Mermaid 架构图验收
 
-Windows 与 Linux 包内 `SKILL.md` 分别从纯文本需求和 Mermaid 架构图形成 spec。两种输入均覆盖 VPC、子网、安全组与 ECS，镜像、规格和可用区保留为显式变量，租户已有安全组 ID 也保留为变量。
+m4l 的 Windows 与 Linux 验收脚本从已保存的文本与 Mermaid 架构图 spec 开始，验证生成、mock plan 和修复流程。两种用例均覆盖 VPC、子网、安全组与 ECS，镜像、规格和可用区保留为显式变量，文本用例也把租户已有安全组 ID 保留为变量。
 
 | 输入 | 资源 | 引用 | 变量 | Windows run ID | Linux run ID | 结果 |
 | --- | ---: | ---: | ---: | --- | --- | --- |
@@ -74,7 +76,7 @@ Windows 与 Linux 包内 `SKILL.md` 分别从纯文本需求和 Mermaid 架构�
 
 两轮可修复场景先把客户确认的资源关系独立生成并验证为不可变断言。第一轮候选故意遗漏 ECS 的安全组成员，`repair run` 在 `test` 阶段返回 1，诊断指出集合必须恰好包含预期成员。第二轮恢复关系并生成新工程，完整验证返回 0，最终 `handoff.json` 为 `status=passed`。
 
-三轮持续失败场景的前两轮修改了不相关说明，第二轮又以相同诊断指纹触发 `repeated_diagnostic_without_meaningful_change` 早停。另一个场景在每轮都修改 repair-relevant 资源值，第三轮后按 `round_limit_reached` 交接。两套 handoff 均保留原始 intent、确认 spec、确认断言摘要、每轮 spec、生成结果、验证摘要、诊断指纹和 meaningful-change 决策。
+早停场景的第二轮只修改说明，相同诊断指纹触发 `repeated_diagnostic_without_meaningful_change`。三轮持续失败场景在每轮都修改资源值，第三轮后按 `round_limit_reached` 交接。两套 handoff 均保留原始 intent、确认 spec、确认断言摘要、每轮 spec、生成结果、验证摘要、诊断指纹和 meaningful-change 决策。
 
 每轮 validation report 路径和 `run_id` 同时记录在 `handoff.json` 对应轮次中。验收脚本逐轮确认报告文件可读，且报告内 `report` 路径与 `run_id` 和 handoff 完全一致。确认 spec 自身无法生成时也会持久化 `session.json` 与 `handoff.json`，状态为 `confirmed_expectation_failed`。
 

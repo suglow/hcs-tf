@@ -135,11 +135,13 @@ go build -o ./dist/hcs-release.exe ./cmd/hcs-release
 
 发布工具会检查 CLI 是目标平台的 AMD64 格式，错配时不会生成归档。每个包只在 `bin/<platform>/` 中放当前平台的 CLI，在 `bundle/bin/<platform>/` 和 Provider 镜像中放当前平台的固定运行时，并包含 `SKILL.md`、spec 参考、示例、198/80 项目录、HCS Provider 2.4.29 源码归档、上游许可证、来源清单、兼容性及许可证报告。`manifests/upstream/` 还携带 Terraform 与 Provider 的官方 SHA256 清单、分离签名、公钥和验签报告。Linux 同时生成 ZIP 和系统 `tar` 可直接解开的 `.tar.gz`，Windows 生成 ZIP。`release.json` 记录包内逐文件 SHA256。归档使用固定时间戳和排序后的条目，同一输入可重复生成相同字节。
 
-2026-11-30 的最终本地候选 `0.1.0-m4l` 由该脚本从提交 `ba88085` 生成，包含独立确认 spec、重复诊断早停、三轮上限、不可变断言、每轮 validation report 路径与 `run_id` 持久化，以及确认 spec 无法生成时的正式 handoff。三个归档各有 417 个条目，`release.json` 分别记录 416 个载荷文件。包内 SPDX 2.3 SBOM 覆盖 312 个软件包、332 条依赖关系和 388 个许可证或声明文件，388 条 `license-file` 引用均在各自归档内唯一解析。跨平台 Provider 锁包含 Windows 与 Linux 两个 `h1` 校验值。两次独立构建的三个归档逐字节一致。
+Windows 审查修复候选 `0.1.0-m4m` 的实测记录见 [Windows 候选包验收](reports/windows-candidate-acceptance.md)。
+
+2026-11-30 的双平台候选 `0.1.0-m4l` 由该脚本从提交 `ba88085` 生成，包含独立确认 spec、重复诊断早停、三轮上限、不可变断言、每轮 validation report 路径与 `run_id` 持久化，以及确认 spec 无法生成时的正式 handoff。三个归档各有 417 个条目，`release.json` 分别记录 416 个载荷文件。包内 SPDX 2.3 SBOM 覆盖 312 个软件包、332 条依赖关系和 388 个许可证或声明文件，388 条 `license-file` 引用均在各自归档内唯一解析。跨平台 Provider 锁包含 Windows 与 Linux 两个 `h1` 校验值。两次独立构建的三个归档逐字节一致。
 
 Windows ZIP 解压到含中文和空格且全部文件设为只读的目录后，包内 417 个文件在验收前后保持逐文件 SHA256 一致。包外工作目录中的 `version`、允许本机回环的 `doctor`、目录查询和 1/1 mock plan 均通过，文本与 Mermaid 架构图 run ID 分别为 `fedaaea0e11783a6233e0c7bfbaf729c` 和 `1e4f700932488c4012c86e989e76dc08`。`hcs-tf repair` 的两轮可修复路径、第二轮重复诊断早停和三轮后上限交接均按协议完成；每个 `handoff.json` 的每轮 validation report 路径可读，报告内的 `run_id` 与轮次记录一致。Linux `.tar.gz` 仅使用 WSL2 Ubuntu 26.04 来宾自带的 `tar` 解开，与同版本 ZIP 的 417 个文件逐文件内容和权限一致，并在仅启用回环且 `PATH=/nonexistent` 的网络命名空间中通过默认入口、`version`、目录查询、`doctor`、文本与架构图生成和两套 1/1 mock plan，run ID 分别为 `a1487b0556e1d4297f3ad9074b621ff1` 和 `236a66154b04096476e19c3f99b9dc33`，同时完成三条修复状态机路径。两套官方 SHA256 清单分别由 HashiCorp 与 HCS 发布密钥完成 GPG 验签，签名证据随两个平台的包分发。
 
-| 最终候选归档 | SHA256 |
+| m4l 候选归档 | SHA256 |
 | --- | --- |
 | Windows AMD64 ZIP | `0c08ffe332c9a5a87f0d3ae1905f1500c5144d34abb5a012b0491b41f68a00cc` |
 | Linux AMD64 ZIP | `9770a68e10fe7a1ea3dce93143399ffe9662838370f4796a0343795aeffa108f` |
