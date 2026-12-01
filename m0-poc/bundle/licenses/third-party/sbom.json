@@ -3,9 +3,9 @@
   "dataLicense": "CC0-1.0",
   "SPDXID": "SPDXRef-DOCUMENT",
   "name": "hcs-terraform-skill",
-  "documentNamespace": "https://spdx.org/spdxdocs/hcs-terraform-skill-0.1.0-m4i",
+  "documentNamespace": "https://spdx.org/spdxdocs/hcs-terraform-skill-0.1.0-m4o",
   "creationInfo": {
-    "created": "2026-11-30T00:00:00Z",
+    "created": "2026-12-01T00:00:00Z",
     "creators": [
       "Tool: go-licenses-1.6.0",
       "Tool: hcs-terraform-release-audit"
@@ -6888,9 +6888,9 @@
       "versionInfo": "",
       "downloadLocation": "NOASSERTION",
       "filesAnalyzed": false,
-      "licenseConcluded": "NOASSERTION",
-      "licenseDeclared": "NOASSERTION",
-      "copyrightText": "NOASSERTION",
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "copyrightText": "Copyright (c) 2026 the hcs-tf copyright holders",
       "externalRefs": [
         {
           "referenceCategory": "PACKAGE-MANAGER",
@@ -6900,7 +6900,7 @@
         {
           "referenceCategory": "OTHER",
           "referenceType": "license-file",
-          "referenceLocator": "bundle/licenses/third-party/components/hcs-tf-ed164879e7/PROJECT_LICENSE_PENDING.txt"
+          "referenceLocator": "LICENSE"
         }
       ]
     },

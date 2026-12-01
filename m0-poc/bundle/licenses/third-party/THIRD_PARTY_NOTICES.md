@@ -2,7 +2,7 @@
 
 This inventory covers the `hcs-tf` CLI, Terraform 1.17.1, and HCS Provider 2.4.29 binaries for Linux AMD64 and Windows AMD64. The machine-readable companion is [`sbom.json`](sbom.json).
 
-The audit-derived license expression represents the union of license notices found for all linked packages of a module. `AND` is used where more than one license applies to different linked portions. `NOASSERTION` marks original `hcs-tf` source for which the distributor must select a project license before external publication.
+The audit-derived license expression represents the union of license notices found for all linked packages of a module. `AND` is used where more than one license applies to different linked portions.
 
 ## Primary components
 
@@ -10,7 +10,7 @@ The audit-derived license expression represents the union of license notices fou
 | --- | --- | --- | --- |
 | Terraform | 1.17.1 | BUSL-1.1 AND BSD-3-Clause AND MPL-2.0 | Official binaries and checksum/signature evidence are included. Production use remains subject to the upstream BUSL terms. |
 | HCS Provider and embedded SDK | 2.4.29 | MPL-2.0 AND Apache-2.0 | The unmodified corresponding source archive and the embedded SDK license are included. |
-| hcs-tf CLI | release-defined | NOASSERTION | The distributor must select and add the project license before external publication. |
+| Original hcs-tf CLI, Skill documentation and examples | release-defined | MIT | See the [project license](../../../LICENSE) at the package root. |
 | Go standard library | go1.26.10 and go1.27.4 | BSD-3-Clause | License and patent grant text are included. |
 
 ## Linked Go modules
@@ -317,7 +317,7 @@ The audit-derived license expression represents the union of license notices fou
 | gopkg.in/ini.v1 | v1.66.2 | Apache-2.0 | terraform | `components/gopkg.in_ini.v1-c33f99efd7/001-LICENSE` |
 | gopkg.in/ini.v1 | v1.67.0 | Apache-2.0 | provider | `components/gopkg.in_ini.v1-382160fb5a/001-LICENSE` |
 | gopkg.in/yaml.v3 | v3.0.1 | MIT | provider, terraform | `components/gopkg.in_yaml.v3-491112fe16/001-LICENSE`<br>`components/gopkg.in_yaml.v3-491112fe16/002-NOTICE` |
-| hcs-tf |  | NOASSERTION | cli | `components/hcs-tf-ed164879e7/PROJECT_LICENSE_PENDING.txt` |
+| hcs-tf |  | MIT | cli | [LICENSE](../../../LICENSE) |
 | k8s.io/api | v0.33.0 | Apache-2.0 | terraform | `components/k8s.io_api-aef670c8cf/001-LICENSE` |
 | k8s.io/apimachinery | v0.33.0 | Apache-2.0 AND BSD-3-Clause | terraform | `components/k8s.io_apimachinery-e652a51587/001-LICENSE`<br>`components/k8s.io_apimachinery-e652a51587/002-LICENSE`<br>`components/k8s.io_apimachinery-e652a51587/003-PATENTS` |
 | k8s.io/client-go | v0.33.0 | Apache-2.0 | terraform | `components/k8s.io_client-go-20440b6dd1/001-LICENSE`<br>`components/k8s.io_client-go-20440b6dd1/002-LICENSE`<br>`components/k8s.io_client-go-20440b6dd1/003-PATENTS` |

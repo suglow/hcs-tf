@@ -22,6 +22,8 @@ func writeReleaseFixture(t *testing.T) string {
 	t.Helper()
 	root := t.TempDir()
 	files := map[string]string{
+		"LICENSE":                                       "MIT License\nfixture project copyright\n",
+		"THIRD_PARTY.md":                                "# Bundled third-party licenses\n",
 		"skill/SKILL.md":                                "# fixture skill\n",
 		"skill/references/spec-v1.md":                   "# fixture spec\n",
 		"examples/spec-v1-vpc-subnet.json":              `{"schema_version":1}`,
@@ -101,6 +103,65 @@ func writeReleaseFixture(t *testing.T) string {
 	return root
 }
 
+func TestReleaseShowsThirdPartyNoticeAtArchiveRoot(t *testing.T) {
+	workspace := writeReleaseFixture(t)
+	for _, platform := range []string{"windows_amd64", "linux_amd64"} {
+		t.Run(platform, func(t *testing.T) {
+			result, err := Build(Options{
+				Workspace: workspace,
+				OutputDir: t.TempDir(),
+				Platform:  platform,
+				Version:   "0.1.0-test",
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !slices.Contains(result.Manifest.Notices, "THIRD_PARTY.md") {
+				t.Error("release manifest does not list the recipient's third-party notice")
+			}
+			archives := []string{result.Archive}
+			if platform == "linux_amd64" {
+				archives = append(archives, strings.TrimSuffix(result.Archive, ".zip")+".tar.gz")
+			}
+			for _, path := range archives {
+				if !readArchiveInventory(t, path).Members["THIRD_PARTY.md"] {
+					t.Errorf("%s has no third-party notice at the archive root", path)
+				}
+			}
+		})
+	}
+}
+
+func TestReleaseIncludesProjectMITLicenseReferencedBySBOM(t *testing.T) {
+	workspace := writeReleaseFixture(t)
+	sbom := `{"packages":[{"name":"hcs-tf","licenseDeclared":"MIT","licenseConcluded":"MIT","externalRefs":[{"referenceType":"license-file","referenceLocator":"LICENSE"}]}]}`
+	if err := os.WriteFile(filepath.Join(workspace, "m0-poc", filepath.FromSlash(sbomArchivePath)), []byte(sbom), 0600); err != nil {
+		t.Fatal(err)
+	}
+	result, err := Build(Options{
+		Workspace: workspace,
+		OutputDir: t.TempDir(),
+		Platform:  "linux_amd64",
+		Version:   "0.1.0-test",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	digest, err := fileSHA256(filepath.Join(workspace, "LICENSE"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Contains(result.Manifest.Notices, "LICENSE") || result.Manifest.Files["LICENSE"] != digest {
+		t.Fatalf("manifest does not identify the project license: %v", result.Manifest.Notices)
+	}
+	for _, archive := range []string{result.Archive, strings.TrimSuffix(result.Archive, ".zip") + ".tar.gz"} {
+		audit := auditArchiveSBOM(t, archive, filepath.Join(workspace, "m0-poc"))
+		if audit.Resolved != 1 || len(audit.Problems) != 0 {
+			t.Fatalf("%s: unresolved project MIT license: %+v", archive, audit)
+		}
+	}
+}
+
 func writeFixtureSBOM(t *testing.T, workspace, locator string) {
 	t.Helper()
 	document := map[string]any{
@@ -152,7 +213,7 @@ func readArchiveInventory(t *testing.T, archivePath string) archiveInventory {
 			t.Fatalf("archive contains duplicate member %s", name)
 		}
 		inventory.Members[name] = true
-		if name == sbomArchivePath || strings.HasPrefix(name, "bundle/licenses/third-party/") {
+		if name == projectLicensePath || name == sbomArchivePath || strings.HasPrefix(name, "bundle/licenses/third-party/") {
 			inventory.Evidence[name] = append([]byte(nil), data...)
 		}
 	}
@@ -257,7 +318,7 @@ func auditArchiveSBOM(t *testing.T, archivePath, sourceRoot string) sbomAudit {
 				continue
 			}
 			if sourceRoot != "" {
-				sourceData, err := os.ReadFile(filepath.Join(sourceRoot, filepath.FromSlash(locator)))
+				sourceData, err := os.ReadFile(licenseSourcePath(sourceRoot, locator))
 				if err != nil {
 					result.Problems = append(result.Problems, component.Name+" has no audited source for "+locator+": "+err.Error())
 					continue
@@ -271,6 +332,13 @@ func auditArchiveSBOM(t *testing.T, archivePath, sourceRoot string) sbomAudit {
 		}
 	}
 	return result
+}
+
+func licenseSourcePath(sourceRoot, locator string) string {
+	if locator == projectLicensePath {
+		return filepath.Join(filepath.Dir(sourceRoot), projectLicensePath)
+	}
+	return filepath.Join(sourceRoot, filepath.FromSlash(locator))
 }
 
 func TestBuildRejectsSBOMLicenseReferenceOutsideArchive(t *testing.T) {
@@ -584,7 +652,7 @@ func TestRepositoryThirdPartyEvidenceCoversBothBundledRuntimes(t *testing.T) {
 				t.Errorf("%s license file uses a source-tree locator instead of an archive-relative path: %s", component.Name, reference.Locator)
 				continue
 			}
-			evidencePath := filepath.Join(sourceRoot, filepath.FromSlash(reference.Locator))
+			evidencePath := licenseSourcePath(sourceRoot, reference.Locator)
 			info, err := os.Stat(evidencePath)
 			if err != nil {
 				t.Errorf("%s license file %s: %v", component.Name, reference.Locator, err)
@@ -611,6 +679,9 @@ func TestRepositoryThirdPartyEvidenceCoversBothBundledRuntimes(t *testing.T) {
 	}
 	if len(sbom.Packages) < 300 {
 		t.Errorf("SBOM contains only %d components, expected the complete audited dependency graph", len(sbom.Packages))
+	}
+	if got := components[componentKey{name: "hcs-tf"}]; got != "MIT" {
+		t.Errorf("hcs-tf declares %q, want MIT", got)
 	}
 	for _, packageURL := range []string{
 		"pkg:golang/github.com/hashicorp/terraform@1.17.1",

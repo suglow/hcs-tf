@@ -25,6 +25,7 @@ const (
 	manifestSchemaVersion = 1
 	sbomArchivePath       = "bundle/licenses/third-party/sbom.json"
 	licenseEvidenceRoot   = "bundle/licenses/"
+	projectLicensePath    = "LICENSE"
 )
 
 var safeVersionPattern = regexp.MustCompile(`^[0-9A-Za-z][0-9A-Za-z._-]*$`)
@@ -122,6 +123,8 @@ func Build(options Options) (Result, error) {
 		ProviderVersion:  versions.ProviderVersion,
 		Files:            map[string]string{},
 		Notices: []string{
+			projectLicensePath,
+			"THIRD_PARTY.md",
 			"bundle/licenses/terraform-" + options.Platform + "-LICENSE.txt",
 			"bundle/licenses/hcs-LICENSE",
 			"bundle/licenses/hcs-sdk-APACHE-LICENSE.txt",
@@ -187,6 +190,8 @@ func collectFiles(workspace, platform string, versions sourceManifest) ([]archiv
 	sourceArchive := fmt.Sprintf("terraform-provider-hcs-%s.tar.gz", versions.ProviderVersion)
 	files := []archiveFile{
 		{source: filepath.Join(workspace, "skill", "SKILL.md"), target: "SKILL.md", mode: 0644},
+		{source: filepath.Join(workspace, projectLicensePath), target: projectLicensePath, mode: 0644},
+		{source: filepath.Join(workspace, "THIRD_PARTY.md"), target: "THIRD_PARTY.md", mode: 0644},
 		{source: filepath.Join(workspace, "dist", platform, platformExecutable(platform, "hcs-tf")), target: "bin/" + platform + "/" + platformExecutable(platform, "hcs-tf"), mode: 0755},
 		{source: filepath.Join(root, "bundle", "bin", platform, platformExecutable(platform, "terraform")), target: "bundle/bin/" + platform + "/" + platformExecutable(platform, "terraform"), mode: 0755},
 		{source: filepath.Join(root, "bundle", "provider-mirror", "registry.terraform.io", "huaweicloud", "hcs", providerZip), target: "bundle/provider-mirror/registry.terraform.io/huaweicloud/hcs/" + providerZip, mode: 0644},
@@ -420,7 +425,8 @@ func validateSBOMLicenseReferences(files []archiveFile) error {
 				problems = append(problems, fmt.Sprintf("%s has unsafe license-file locator %q", component.Name, locator))
 				continue
 			}
-			if !strings.HasPrefix(locator, licenseEvidenceRoot) {
+			isProjectLicense := component.Name == "hcs-tf" && locator == projectLicensePath
+			if !isProjectLicense && !strings.HasPrefix(locator, licenseEvidenceRoot) {
 				problems = append(problems, fmt.Sprintf(
 					"%s has license-file locator outside %s: %q",
 					component.Name,

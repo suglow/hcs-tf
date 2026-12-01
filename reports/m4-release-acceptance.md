@@ -51,7 +51,7 @@ WSB 配置、来宾环境、控制台记录与原始报告已保存到 `runs/m4-
 
 ## 发布签收状态
 
-候选 `0.1.0-m4n` 已完成 M4 技术验收，覆盖目标 Agent、独立 Windows Sandbox 和独立 Alpine 来宾。对外分发仍待项目许可证选择及第三方再分发审查。
+候选 `0.1.0-m4n` 已完成 M4 技术验收，覆盖目标 Agent、独立 Windows Sandbox 和独立 Alpine 来宾。后续项目 MIT 许可证选择及第三方再分发复核另见分发审查记录。[分发许可复核](m4-distribution-license-review.md)
 
 真实 HCS 账户权限、配额及部署行为按设计进入单独的租户部署验收。
 
@@ -63,4 +63,4 @@ WSB 配置、来宾环境、控制台记录与原始报告已保存到 `runs/m4-
 
 - Terraform CLI 归档附带固定版本的 BUSL 1.1 和 Additional Use Grant。发行方需用实际的免费交付方式确认其适用范围及许可证展示方式。[Terraform 1.17.1 许可证](https://github.com/hashicorp/terraform/blob/v1.17.1/LICENSE) · [HashiCorp 许可 FAQ](https://www.hashicorp.com/en/license-faq)
 - HCS Provider 包内含 MPL 文本、上游声明和 2.4.29 对应源码。对外渠道需保留许可证及源码取得说明。[HCS Provider 2.4.29](https://github.com/huaweicloud/terraform-provider-hcs/releases/tag/v2.4.29) · [MPL 2.0 第 3 节](https://www.mozilla.org/en-US/MPL/2.0/#distribution-of-executable-form)
-- 三个发布归档的 SPDX 文件将 `hcs-tf` 项目许可证标为 `NOASSERTION`。已确认先完成技术验收，项目权属方的许可证选择和发行方的第三方再分发审查保留为对外发布条件。许可证内容改变候选后，使用新版本重新生成摘要和验收证据。[包内许可盘点](../m0-poc/reports/license-report.md)
+- 本报告所涉 `m4n` 三个归档的 SPDX 文件将 `hcs-tf` 项目许可证标为 `NOASSERTION`。后续新候选记录已确认的 MIT 许可证和交付模式。[分发许可复核](m4-distribution-license-review.md)

@@ -1,2 +1,0 @@
-The original hcs-tf source license has not been asserted by this dependency audit.
-The distributor must select and add the project license before external publication.
