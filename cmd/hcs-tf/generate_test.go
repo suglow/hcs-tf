@@ -92,6 +92,8 @@ func TestGenerateCreatesReusableVPCSubnetProject(t *testing.T) {
 	}
 	mainText := string(mainData)
 	for _, pattern := range []string{
+		`(?m)^\s*required_version = "~> 0\.12\.31"$`,
+		`(?m)^\s*hcs = "= 2\.4\.29"$`,
 		`(?m)^resource "hcs_vpc" "edge" \{$`,
 		`(?m)^resource "hcs_vpc" "compute" \{$`,
 		`(?m)^resource "hcs_vpc_subnet" "application" \{$`,
@@ -200,6 +202,11 @@ func TestGeneratedProjectPassesMockPlan(t *testing.T) {
 	if code := run([]string{"generate", "--bundle", root, "--spec", spec, "--out", output, "--json"}, &generated); code != 0 {
 		t.Fatalf("generate exit %d: %s", code, generated.String())
 	}
+	mainPath := filepath.Join(output, "main.tf")
+	before, err := os.ReadFile(mainPath)
+	if err != nil {
+		t.Fatal(err)
+	}
 
 	var validated bytes.Buffer
 	code := run([]string{"validate", "--bundle", root, "--project", output, "--out", t.TempDir(), "--json"}, &validated)
@@ -212,6 +219,10 @@ func TestGeneratedProjectPassesMockPlan(t *testing.T) {
 	}
 	if result.Stage != "test" || result.Passed != 1 {
 		t.Fatalf("unexpected validation result: %s", validated.String())
+	}
+	after, err := os.ReadFile(mainPath)
+	if err != nil || !bytes.Equal(before, after) {
+		t.Fatalf("validate changed deployable main.tf: %v", err)
 	}
 }
 

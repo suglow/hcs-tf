@@ -1,12 +1,12 @@
 # HCS Terraform Skill 使用教程
 
-这份教程使用 `0.1.0-m4p` 候选包，适合初次使用 HCS Terraform Skill 的客户和工程师。四个案例依次练习从需求生成网络工程、从架构图建模、在既有 VPC 中新建子网，以及修复连错 VPC 的工程。可以把各案例的需求交给 Agent，也可以在终端复现已有样例。
+这份教程使用 `0.1.0-m4q` 候选包，适合初次使用 HCS Terraform Skill 的客户和工程师。四个案例依次练习从需求生成网络工程、从架构图建模、在既有 VPC 中新建子网，以及修复连错 VPC 的工程。可以把各案例的需求交给 Agent，也可以在终端复现已有样例。
 
 ## 开始前
 
 选择 Windows AMD64 ZIP 或 Linux AMD64 tar.gz。用宿主 Agent 支持的方式加载解压目录中的 `SKILL.md`，保留它和同目录的 `references/`、`examples/`、`bin/`、`bundle/`、`manifests/`。也可以把 `SKILL.md` 的绝对路径告诉能够读取文件并执行本地命令的 Agent。让 Agent 把工程和报告保存到解压目录之外。
 
-客户机无需安装 Terraform、HCS Provider、Go、Python 或 Docker。离线练习不需要 HCS 凭证，需要允许 Terraform 与内置 Provider 通过本机回环通信。归档格式和 SHA256 见 [M4 验收报告](../reports/m4p-final-acceptance.md)。
+客户机可直接使用包内工具完成离线练习。练习不需要 HCS 凭证，需要允许 Terraform 与内置 Provider 通过本机回环通信。归档的校验值随同名 `.sha256` 文件提供。
 
 在**最终归档所在目录**打开终端，选对应平台执行一次。后续案例在同一个终端中执行。重做案例时，从解压步骤创建新的工作目录。
 
@@ -17,7 +17,7 @@ $lesson = Join-Path (Get-Location).Path ("hcs-lesson-" + [guid]::NewGuid().ToStr
 $pkg = Join-Path $lesson 'package'
 $work = Join-Path $lesson 'work'
 New-Item -ItemType Directory -Path $work -Force | Out-Null
-Expand-Archive -LiteralPath './hcs-terraform_0.1.0-m4p_windows_amd64.zip' -DestinationPath $pkg
+Expand-Archive -LiteralPath './hcs-terraform_0.1.0-m4q_windows_amd64.zip' -DestinationPath $pkg
 Set-Alias -Name hcs-tf -Value (Join-Path $pkg 'bin/windows_amd64/hcs-tf.exe')
 Set-Location $work
 ```
@@ -28,7 +28,7 @@ Set-Location $work
 lesson="$(mktemp -d "$PWD/hcs-lesson.XXXXXX")"
 pkg="$lesson/package"
 mkdir -p "$pkg" "$lesson/work"
-tar -xzf ./hcs-terraform_0.1.0-m4p_linux_amd64.tar.gz -C "$pkg"
+tar -xzf ./hcs-terraform_0.1.0-m4q_linux_amd64.tar.gz -C "$pkg"
 export PATH="$pkg/bin/linux_amd64:$PATH"
 cd "$lesson/work"
 ```
@@ -63,13 +63,10 @@ hcs-tf validate --project case1-project --out runs --json
 
 ```hcl
 terraform {
-  required_version = "= 1.17.1"
+  required_version = "~> 0.12.31"
 
   required_providers {
-    hcs = {
-      source  = "huaweicloud/hcs"
-      version = "= 2.4.29"
-    }
+    hcs = "= 2.4.29"
   }
 }
 
@@ -128,13 +125,10 @@ hcs-tf validate --project case2-project --out runs --json
 
 ```hcl
 terraform {
-  required_version = "= 1.17.1"
+  required_version = "~> 0.12.31"
 
   required_providers {
-    hcs = {
-      source  = "huaweicloud/hcs"
-      version = "= 2.4.29"
-    }
+    hcs = "= 2.4.29"
   }
 }
 
@@ -249,13 +243,10 @@ hcs-tf validate --project case3-project --out runs --json
 
 ```hcl
 terraform {
-  required_version = "= 1.17.1"
+  required_version = "~> 0.12.31"
 
   required_providers {
-    hcs = {
-      source  = "huaweicloud/hcs"
-      version = "= 2.4.29"
-    }
+    hcs = "= 2.4.29"
   }
 }
 
@@ -312,4 +303,5 @@ hcs-tf repair run --session case4-session --spec "$pkg/examples/spec-v1-vpc-subn
 
 - 交付 spec、生成工程、Provider 锁、mock 测试、验证报告和 `run_id`。做过修复时同时交付 `handoff.json` 及其引用的证据。
 - 明确哪些资源由本工程新建，哪些引用已有 ID。注明待客户填写的变量和需要人工核对的租户、网络和安全组条件。
+- `main.tf` 面向 Terraform 0.12.31。部署人员使用经批准的 0.12.31，将包内当前平台的 HCS Provider 2.4.29 ZIP 解压到本地插件目录，再运行 `terraform init -plugin-dir=<本地插件目录>`。随工程提供的 `mock.tftest.hcl` 和锁文件用于 Skill 的离线验证。
 - `mock plan` 通过表示配置和断言在离线环境通过。获准进入部署阶段后，由部署人员在正确租户和 state 中运行并审阅真实 `terraform plan`，核对新建、修改、替换和删除，再决定是否执行 `apply`。

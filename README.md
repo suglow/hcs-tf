@@ -1,6 +1,6 @@
 # HCS Terraform Skill
 
-当前开发迭代提供原生 `hcs-tf` 验证器、固定版本目录查询，以及基于版本化 `spec.json` 的 Terraform 工程生成。交付目标为 Linux AMD64 和 Windows AMD64。支持的工具组合为 Terraform 1.17.1 和华为 HCS Provider 2.4.29。
+`hcs-tf` 基于版本化 `spec.json` 生成 HCS Terraform 工程，支持 Windows AMD64 与 Linux AMD64。生成的部署 HCL 面向 Terraform 0.12.31 与华为 HCS Provider 2.4.29。Skill 用包内 Terraform 1.17.1 和相同 Provider 执行离线 mock 验证。
 
 原创 CLI、Skill 文档和示例采用 MIT，产品按独立免费离线包交付。包内上游组件沿用各自许可证。[项目许可证](LICENSE) · [第三方许可索引](THIRD_PARTY.md)
 
@@ -33,7 +33,7 @@ chmod +x ./m0-poc/bundle/bin/linux_amd64/terraform
 
 `--bundle` 指向同时包含 `bundle/` 和 `manifests/` 的包根目录。发布包中的 `bin/<platform>/hcs-tf` 默认从自身位置向上两级定位包根，因此可从任意工作目录省略该参数。显式值始终优先，只有运行包外开发构建时才需要指向开发资产。Windows 需要允许 Terraform 与 Provider 通过本机回环通信。验证使用受信任的本地 HCS 工程、固定 Provider、默认 mock 和显式 plan，用例可放在根目录或 `tests/`。本阶段支持扁平模块，模块调用、额外 Provider 和 tfvars 文件会收到范围诊断。
 
-`validate` 将源文件复制到临时目录，执行格式检查、本地镜像初始化、静态验证和 mock 测试。每次运行使用独立报告目录。stdout 返回 JSON，`report` 指向持久化摘要，同目录保存各阶段 Terraform 的 stdout 和 stderr。报告包含唯一 `run_id`、CLI/Terraform/Provider 版本、平台、有序阶段状态、退出码、耗时、原始诊断和资源地址，Agent 可据此区分可修复工程错误与运行环境故障。退出码 0 表示全部预期用例通过，1 表示工程或测试失败，2 用于参数、运行包及环境故障。
+`validate` 将源文件复制到临时目录。遇到生成器使用的 Terraform 0.12 部署声明时，仅在副本中适配为 Terraform 1.17.1 的版本和 Provider 来源声明，再执行格式检查、本地镜像初始化、静态验证和 mock 测试。每次运行使用独立报告目录。stdout 返回 JSON，`report` 指向持久化摘要，同目录保存各阶段 Terraform 的 stdout 和 stderr。报告包含唯一 `run_id`、CLI/Terraform/Provider 版本、平台、有序阶段状态、退出码、耗时、原始诊断和资源地址，Agent 可据此区分可修复工程错误与运行环境故障。退出码 0 表示全部预期用例通过，1 表示工程或测试失败，2 用于参数、运行包及环境故障。
 
 ## 受控修复轮次
 
@@ -77,7 +77,7 @@ go vet ./...
 
 ## 生成工程
 
-`generate` 读取 Schema 版本 1 的 JSON，校验固定 Provider 2.4.29 中的资源类型和顶层属性，然后原子创建新目录。已有路径不会被覆盖。输出包含 `main.tf`、默认 HCS mock 的 `mock.tftest.hcl`、`generation-report.json` 和人工复核说明。相同输入按稳定顺序产生相同文件内容。
+`generate` 读取 Schema 版本 1 的 JSON，校验固定 Provider 2.4.29 中的资源类型和顶层属性，然后原子创建新目录。已有路径不会被覆盖。输出包含 0.12 部署用的 `main.tf`、离线验证用的 `mock.tftest.hcl` 和 `.terraform.lock.hcl`、`generation-report.json` 及人工复核说明。相同输入按稳定顺序产生相同文件内容。
 
 ```json
 {
@@ -119,13 +119,13 @@ go vet ./...
 开发机在项目根目录执行：
 
 ```powershell
-./build/release.ps1 -Version 0.1.0-m4p -OutputDirectory ./dist/releases-m4p
+./build/release.ps1 -Version 0.1.0-m4q -OutputDirectory ./dist/releases-m4q
 ```
 
 脚本交叉编译两个平台的 `hcs-tf`，再调用 `hcs-release` 分别生成 ZIP 和 SHA256 sidecar。故障诊断时也可在 Windows 开发机显式交叉构建，并让发布工具按宿主平台运行：
 
 ```powershell
-$releaseVersion = '0.1.0-m4p'
+$releaseVersion = '0.1.0-m4q'
 $env:GOOS = 'windows'
 $env:GOARCH = 'amd64'
 go build -ldflags "-X main.Version=$releaseVersion" -o ./dist/windows_amd64/hcs-tf.exe ./cmd/hcs-tf
@@ -139,7 +139,7 @@ go build -o ./dist/hcs-release.exe ./cmd/hcs-release
 
 发布工具会检查 CLI 是目标平台的 AMD64 格式，错配时不会生成归档。每个包只在 `bin/<platform>/` 中放当前平台的 CLI，在 `bundle/bin/<platform>/` 和 Provider 镜像中放当前平台的固定运行时，并包含 `SKILL.md`、spec 参考、示例、198/80 项目录、HCS Provider 2.4.29 源码归档、上游许可证、来源清单、兼容性及许可证报告。`manifests/upstream/` 还携带 Terraform 与 Provider 的官方 SHA256 清单、分离签名、公钥和验签报告。Linux 同时生成 ZIP 和系统 `tar` 可直接解开的 `.tar.gz`，Windows 生成 ZIP。`release.json` 记录包内逐文件 SHA256。归档使用固定时间戳和排序后的条目，同一输入可重复生成相同字节。
 
-当前候选 `0.1.0-m4p` 在修复会话中拒绝未确认的资源，并支持保存故障后的原轮次重试。归档附带项目 MIT 正文、第三方许可索引及 SPDX 清单。[最终候选验收](reports/m4p-final-acceptance.md) · [MIT 分发复核](reports/m4-distribution-license-review.md)
+已完成 M4 验收的 `0.1.0-m4p` 在修复会话中拒绝未确认的资源，并支持保存故障后的原轮次重试。后续 `0.1.0-m4q` 将部署脚本切换到 Terraform 0.12.31，离线 mock 继续使用 Terraform 1.17.1。[m4p 验收](reports/m4p-final-acceptance.md) · [MIT 分发复核](reports/m4-distribution-license-review.md)
 
 上一候选 `0.1.0-m4m` 的文本与架构图建模记录见 [Windows 候选包验收](reports/windows-candidate-acceptance.md)。
 

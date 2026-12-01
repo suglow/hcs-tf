@@ -10,7 +10,7 @@ CLI 在临时工作区写入 `terraform.rc`，用 `TF_CLI_CONFIG_FILE` 指定仅
 
 | 阶段 | 检查与证据 |
 | --- | --- |
-| `workspace`、`preflight` | 建立独立证据目录，解析并复制同一份 HCL 字节，检查本地扁平 HCS 工程及项目锁。测试必须在根目录或 `tests/`，每个测试文件都需要默认 HCS mock 和显式 `command = plan`。模块调用、其他 Provider、别名绑定、隐式 apply 和 tfvars 等超出当前支持范围。 |
+| `workspace`、`preflight` | 建立独立证据目录，解析本地扁平 HCS 工程及项目锁。对生成器使用的 Terraform 0.12 部署声明，仅在验证副本中替换版本和 Provider 来源声明，资源、变量及引用仍使用原文件的内容。测试必须在根目录或 `tests/`，每个测试文件都需要默认 HCS mock 和显式 `command = plan`。模块调用、其他 Provider、别名绑定、隐式 apply 和 tfvars 等超出当前支持范围。 |
 | `integrity` | 核验固定运行时的 SHA256，配置本地镜像。 |
 | `fmt`、`init` | 检查格式，按本地镜像初始化并关闭后端和交互输入。 |
 | `validate`、`test` | 解析静态验证 JSON 和 Terraform Test 事件。成功须在 `test` 阶段完成且全部预期用例通过。 |

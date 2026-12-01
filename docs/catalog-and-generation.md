@@ -10,7 +10,7 @@
 
 `spec.json` 用 `schema_version` 固定契约版本，通过 `resources[]` 描述资源类型、逻辑 ID、属性和重复块，通过 `variables` 声明环境输入。Agent 将 spec 写到包外，CLI 用 Provider Schema 校验资源类型、属性、块和引用。以子网为例，`"vpc_id": {"$ref": "edge.id"}` 表达对逻辑 ID 为 `edge` 的 VPC 的依赖，生成 HCL 遍历表达式。参数值 `{"$var": "image_id"}` 则生成 `var.image_id`，保留客户环境输入。支持的类型、引用和嵌套结构见 [spec v1](../skill/references/spec-v1.md)。
 
-生成器以稳定顺序输出 `main.tf`、`mock.tftest.hcl`、`.terraform.lock.hcl`、`generation-report.json` 和 `README.md`。文件先写入目标目录旁的临时目录，写完后重命名发布。调用时选用新的输出路径，已存在的路径会返回错误。[spec 解析与校验](../internal/generate/spec.go) · [工程渲染](../internal/generate/generate.go)
+生成器以稳定顺序输出部署用的 `main.tf`、离线验证用的 `mock.tftest.hcl` 与 `.terraform.lock.hcl`，以及 `generation-report.json` 和 `README.md`。`main.tf` 使用 Terraform 0.12.31 的约束和 HCS Provider 2.4.29 的字符串版本声明。文件先写入目标目录旁的临时目录，写完后重命名发布。调用时选用新的输出路径，已存在的路径会返回错误。[spec 解析与校验](../internal/generate/spec.go) · [工程渲染](../internal/generate/generate.go)
 
 ## 指定 mock 值与断言
 

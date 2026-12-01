@@ -40,6 +40,8 @@ Generation exit code 1 identifies an invalid spec. Validation exit code 1 identi
 
 Keep the JSON stdout, `generation-report.json`, validation report, and stage outputs.
 
+Deliver `main.tf` for Terraform 0.12.31 and HCS Provider 2.4.29. Use the packaged validator for the mock test and lock file. It adapts the Terraform and Provider declaration in a temporary copy for its bundled Terraform 1.17.1. For deployment, the customer provisions their approved Terraform 0.12.31 and initializes with the platform HCS Provider binary from the package ZIP using `terraform init -plugin-dir=<directory>`.
+
 ## Repair within the agreed bound
 
 Before the first repair round, record the customer's confirmed values and relationships in a separate acceptance specification. Include explicit inputs such as the allowed ports and source CIDR, tenant variable bindings, and every intended reference, including relationships that the first candidate is known to omit. State the confirmed outcome in `--intent`. Run:

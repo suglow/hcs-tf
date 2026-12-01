@@ -4,15 +4,18 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/hashicorp/hcl/v2"
 	"github.com/hashicorp/hcl/v2/hclsyntax"
 	"github.com/zclconf/go-cty/cty"
+
+	"hcs-tf/internal/generate"
 )
 
-// Stage only the flat HCS modules supported by the first generator. Parse the
-// same bytes we copy so validation cannot inspect one file and run another.
+// Stage the parsed project for offline validation. Only the recognized
+// deployment version and Provider declarations are adapted for the mock runner.
 func prepareProject(src, dst string) (int, error) {
 	total := 0
 	pinned := false
@@ -62,8 +65,13 @@ func prepareProject(src, dst string) (int, error) {
 				total += count
 			} else {
 				var hasPin bool
-				hasPin, err = checkModule(body)
+				var legacy *hclsyntax.Block
+				hasPin, legacy, err = checkModule(body)
 				pinned = pinned || hasPin
+				if legacy != nil && err == nil {
+					span := legacy.Range()
+					data = slices.Concat(data[:span.Start.Byte], []byte(strings.TrimSuffix(providerConfig, "\n")), data[span.End.Byte:])
+				}
 			}
 			if err != nil {
 				return 0, fmt.Errorf("%s: %w", rel, err)
@@ -124,37 +132,58 @@ func checkTest(body *hclsyntax.Body) (int, error) {
 	return runs, nil
 }
 
-func checkModule(body *hclsyntax.Body) (bool, error) {
+func checkModule(body *hclsyntax.Body) (bool, *hclsyntax.Block, error) {
 	pinned := false
+	var legacy *hclsyntax.Block
 	for _, b := range body.Blocks {
 		switch b.Type {
 		case "terraform":
 			for _, child := range b.Body.Blocks {
 				if child.Type != "required_providers" {
-					return false, fmt.Errorf("unsupported terraform block %s", child.Type)
+					return false, nil, fmt.Errorf("unsupported terraform block %s", child.Type)
 				}
 				attrs := child.Body.Attributes
 				if len(attrs) != 1 || attrs["hcs"] == nil {
-					return false, fmt.Errorf("expected only the HCS provider")
+					return false, nil, fmt.Errorf("expected only the HCS provider")
 				}
 				v, d := attrs["hcs"].Expr.Value(nil)
-				if d.HasErrors() || !v.Type().IsObjectType() {
-					return false, fmt.Errorf("invalid provider pin")
+				if d.HasErrors() {
+					return false, nil, fmt.Errorf("invalid provider pin")
+				}
+				if v.RawEquals(cty.StringVal("= 2.4.29")) {
+					version := b.Body.Attributes["required_version"]
+					if pinned || len(b.Labels) != 0 || len(child.Labels) != 0 ||
+						len(b.Body.Blocks) != 1 || len(child.Body.Blocks) != 0 ||
+						len(b.Body.Attributes) != 1 || version == nil {
+						return false, nil, fmt.Errorf("expected only the Terraform 0.12 deployment declarations")
+					}
+					constraint, diagnostics := version.Expr.Value(nil)
+					if diagnostics.HasErrors() || !constraint.RawEquals(cty.StringVal(generate.DeploymentTerraformConstraint)) {
+						return false, nil, fmt.Errorf("expected Terraform deployment constraint %q", generate.DeploymentTerraformConstraint)
+					}
+					pinned, legacy = true, b
+					continue
+				}
+				if !v.Type().IsObjectType() {
+					return false, nil, fmt.Errorf("invalid provider pin")
 				}
 				fields := v.AsValueMap()
 				if len(fields) != 2 || !fields["source"].RawEquals(cty.StringVal("huaweicloud/hcs")) || !(fields["version"].RawEquals(cty.StringVal("= 2.4.29")) || fields["version"].RawEquals(cty.StringVal("2.4.29"))) {
-					return false, fmt.Errorf("expected pinned huaweicloud/hcs 2.4.29")
+					return false, nil, fmt.Errorf("expected pinned huaweicloud/hcs 2.4.29")
+				}
+				if legacy != nil {
+					return false, nil, fmt.Errorf("multiple HCS provider declarations")
 				}
 				pinned = true
 			}
 		case "resource", "data":
 			if len(b.Labels) != 2 || !strings.HasPrefix(b.Labels[0], "hcs_") || b.Body.Attributes["provider"] != nil {
-				return false, fmt.Errorf("expected default HCS resource binding")
+				return false, nil, fmt.Errorf("expected default HCS resource binding")
 			}
 		case "variable", "locals", "output":
 		default:
-			return false, fmt.Errorf("unsupported module block %s", b.Type)
+			return false, nil, fmt.Errorf("unsupported module block %s", b.Type)
 		}
 	}
-	return pinned, nil
+	return pinned, legacy, nil
 }

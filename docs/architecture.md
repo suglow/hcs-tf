@@ -28,7 +28,8 @@ Terraform CLI 负责 HCL 格式检查、镜像初始化、静态验证和测试�
 | 交互层 | Markdown、结构化 JSON | `skill/` 提供 Agent 指令及 spec 和修复契约。 |
 | 原生程序 | Go 1.24.0 为模块版本下限，M4 候选使用 Go 1.27.4 | `cmd/hcs-tf/` 提供 `version`、`doctor`、`catalog`、`generate`、`validate` 和 `repair`。 |
 | 目录与生成 | Terraform Schema JSON、HCL v2.24.0、go-cty v1.16.3 | `internal/catalog/` 读取固定目录，`internal/generate/` 检查 spec 并生成 HCL 和断言。 |
-| 验证与修复 | Terraform 1.17.1、HCS Provider 2.4.29、Terraform Test、操作系统文件锁 | `cmd/hcs-tf/` 管理预检、子进程、报告和会话文件，`internal/repair/` 计算指纹与轮次决策。 |
+| 部署配置 | Terraform 0.12.31、HCS Provider 2.4.29 | 交付 `main.tf` 使用 0.12 的版本声明和 Provider 版本语法。 |
+| 验证与修复 | Terraform 1.17.1、HCS Provider 2.4.29、Terraform Test、操作系统文件锁 | `cmd/hcs-tf/` 只在临时副本中适配部署版本和 Provider 声明，并管理子进程、报告和会话文件。`internal/repair/` 计算指纹与轮次决策。 |
 | 构建与验收 | Go 交叉编译、PowerShell、ZIP、tar.gz、SHA256、SPDX | `build/` 调用 `cmd/hcs-release/`，由 `internal/release/` 组包并校验发行输入。 |
 
 版本以 [go.mod](../go.mod)、[固定资产清单](../m0-poc/manifests/sources.json) 和 [M4 验收报告](../reports/m4p-final-acceptance.md) 为依据。

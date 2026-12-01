@@ -7,6 +7,14 @@ import (
 	"testing"
 )
 
+const legacyTestConfig = `terraform {
+  required_version = "~> 0.12.31"
+  required_providers {
+    hcs = "= 2.4.29"
+  }
+}
+`
+
 func TestPrepareProject(t *testing.T) {
 	base, err := os.ReadFile("../../m0-poc/fixtures/vpc/mock.tftest.hcl")
 	if err != nil {
@@ -17,6 +25,9 @@ func TestPrepareProject(t *testing.T) {
 		ok                 bool
 	}{
 		{"fixture", providerConfig, string(base), true},
+		{"legacy deployment", legacyTestConfig + "variable \"region\" {}\n", string(base), true},
+		{"legacy wrong version", strings.Replace(legacyTestConfig, "2.4.29", "2.4.28", 1), string(base), false},
+		{"legacy extra block", strings.Replace(legacyTestConfig, "  required_providers", "  backend \"local\" {}\n  required_providers", 1), string(base), false},
 		{"empty", providerConfig, "", false},
 		{"apply", providerConfig, strings.Replace(string(base), "command = plan", "command = apply", 1), false},
 		{"implicit apply", providerConfig, strings.Replace(string(base), "command = plan", "", 1), false},
@@ -48,6 +59,12 @@ run "targeted" {
 			n, err := prepareProject(dir, dst)
 			if (err == nil) != tc.ok || (tc.ok && n != 1) {
 				t.Fatalf("runs=%d err=%v", n, err)
+			}
+			if tc.name == "legacy deployment" {
+				staged, err := os.ReadFile(filepath.Join(dst, "main.tf"))
+				if err != nil || string(staged) != providerConfig+"variable \"region\" {}\n" {
+					t.Fatalf("validation copy did not retain the non-provider configuration: %s (%v)", staged, err)
+				}
 			}
 		})
 	}
