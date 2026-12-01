@@ -1,0 +1,23 @@
+# HCS Terraform Skill 技术文档
+
+文档以当前实现和完成 M4 技术验收的 `0.1.0-m4p` 候选为基线。目标环境为 Windows AMD64 和 Linux AMD64，固定运行组合为 Terraform 1.17.1 与华为 HCS Provider 2.4.29。
+
+## 当前方案与实现
+
+| 文档 | 内容 |
+| --- | --- |
+| [架构与技术栈](architecture.md) | 自包含方案、Go CLI 的职责、组件依赖与运行边界 |
+| [资源目录与工程生成](catalog-and-generation.md) | Schema 来源、spec v1、HCL 生成及关联断言 |
+| [离线验证与修复](validation-and-repair.md) | 镜像、双平台锁、mock plan、诊断与会话恢复 |
+| [构建、分发与验收](build-and-acceptance.md) | 开发与构建入口、包内布局、完整性和 M4 验收依据 |
+
+## 使用与维护
+
+- 本地命令、参数和测试入口见 [仓库 README](../README.md)。
+- Agent 在客户环境中的操作流程见 [SKILL.md](../skill/SKILL.md)。输入与输出契约见 [spec v1](../skill/references/spec-v1.md) 和 [修复协议](../skill/references/repair-protocol.md)。
+- 最终候选的归档 SHA256、环境、用例和运行 ID 见 [M4 验收报告](../reports/m4p-final-acceptance.md)。
+
+## 历史设计
+
+- [V1 模块设计与开发计划](superpowers/plans/2026-11-30-hcs-terraform-v1.md) 记录初始模块划分、里程碑和估算。
+- [V1 审查修复计划](superpowers/plans/2026-11-30-hcs-terraform-v1-repairs.md) 记录当时的审查事项和执行顺序。

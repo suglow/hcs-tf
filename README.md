@@ -4,6 +4,8 @@
 
 原创 CLI、Skill 文档和示例采用 MIT，产品按独立免费离线包交付。包内上游组件沿用各自许可证。[项目许可证](LICENSE) · [第三方许可索引](THIRD_PARTY.md)
 
+当前方案、技术栈和实现原理从 [技术文档索引](docs/README.md) 开始。
+
 ## 开发与运行
 
 开发机使用 Go 1.24 或以上。运行时使用已组装包的 `bundle/` 和 `manifests/`。在本工作区，`m0-poc/` 已包含这些资产。新克隆可将 M0 ZIP 解压到该目录，或按 `m0-poc/manifests/sources.json` 下载固定归档并运行 `m0-poc/scripts/prepare-bundle.ps1 -Downloads <目录>`。构建工具链和大体积运行文件放在 Git 之外。
