@@ -1,5 +1,7 @@
 # HCS Terraform Skill 技术文档
 
+想快速了解这套方案能做什么，以及怎样把需求说清楚，可以先看 [三分钟看懂 HCS Terraform Skill](overview.md)。
+
 文档描述当前实现。目标环境为 Windows AMD64 和 Linux AMD64，固定 Provider 为华为 HCS 2.4.29。生成的部署 HCL 面向 Terraform 0.12.31，Skill 的离线 mock 验证使用包内 Terraform 1.17.1。
 
 ## 当前方案与实现

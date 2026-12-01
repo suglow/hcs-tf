@@ -4,7 +4,7 @@
 
 原创 CLI、Skill 文档和示例采用 MIT，产品按独立免费离线包交付。包内上游组件沿用各自许可证。[项目许可证](LICENSE) · [第三方许可索引](THIRD_PARTY.md)
 
-第一次使用请参照 [案例教程](docs/tutorial.md)。当前方案、技术栈和实现原理见 [技术文档索引](docs/README.md)。
+想快速了解如何从文字或架构图得到可复核的脚本，可以先看 [三分钟看懂 HCS Terraform Skill](docs/overview.md)。动手练习见 [案例教程](docs/tutorial.md)，技术细节见 [文档索引](docs/README.md)。
 
 ## 开发与运行
 
