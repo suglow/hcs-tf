@@ -1,0 +1,16 @@
+{
+  "version": "0.1.0-m4n",
+  "terraform": "1.17.1",
+  "provider": "2.4.29",
+  "archives": {
+    "hcs-terraform_0.1.0-m4n_windows_amd64.zip": "90399334e1d72ad8f58fe503dc266f7c0ef2eea5a4b15707425681acaf187dff",
+    "hcs-terraform_0.1.0-m4n_linux_amd64.zip": "b5de83cdc412857cb4b5ddc0c9a7fbc0a75ade8a6f7e9bc440efb9a8f785770b",
+    "hcs-terraform_0.1.0-m4n_linux_amd64.tar.gz": "467cf19c7bf820746c0eca588d7a59d54b22da4fbbbb76d26c3d93c54f8a0d08"
+  },
+  "runs": [
+    {"platform":"windows_amd64","input":"text","run_id":"1be1ba3f618d5dbd7e12f703d00ec55c","evidence":"m4-release-acceptance/agent-output/text-validate.json"},
+    {"platform":"windows_amd64","input":"diagram","run_id":"69393c52615dd74cb47eef505decbbc4","evidence":"m4-release-acceptance/agent-output/diagram-validate.json"},
+    {"platform":"linux_amd64","input":"text","run_id":"3b55af1e0cd7d1e01869b56e7bbd17ee","evidence":"m4-release-acceptance/alpine-results/text-validate.json"},
+    {"platform":"linux_amd64","input":"diagram","run_id":"9f04d714d648cf3fcb9396b882c4a6ab","evidence":"m4-release-acceptance/alpine-results/diagram-validate.json"}
+  ]
+}

@@ -135,7 +135,7 @@ go build -o ./dist/hcs-release.exe ./cmd/hcs-release
 
 发布工具会检查 CLI 是目标平台的 AMD64 格式，错配时不会生成归档。每个包只在 `bin/<platform>/` 中放当前平台的 CLI，在 `bundle/bin/<platform>/` 和 Provider 镜像中放当前平台的固定运行时，并包含 `SKILL.md`、spec 参考、示例、198/80 项目录、HCS Provider 2.4.29 源码归档、上游许可证、来源清单、兼容性及许可证报告。`manifests/upstream/` 还携带 Terraform 与 Provider 的官方 SHA256 清单、分离签名、公钥和验签报告。Linux 同时生成 ZIP 和系统 `tar` 可直接解开的 `.tar.gz`，Windows 生成 ZIP。`release.json` 记录包内逐文件 SHA256。归档使用固定时间戳和排序后的条目，同一输入可重复生成相同字节。
 
-当前候选 `0.1.0-m4n` 修复了确认值误判、交接恢复、重复诊断和输出目录错误分类，并补充了安全组规则的字段互斥说明。[Windows 与 WSL 候选包验收](reports/m4n-candidate-acceptance.md)
+当前候选 `0.1.0-m4n` 修复了确认值误判、交接恢复、重复诊断和输出目录错误分类，并补充了安全组规则的字段互斥说明。[Windows 与 WSL 回归](reports/m4n-candidate-acceptance.md) · [M4 发布验收与签收状态](reports/m4-release-acceptance.md)
 
 上一候选 `0.1.0-m4m` 的文本与架构图建模记录见 [Windows 候选包验收](reports/windows-candidate-acceptance.md)。
 
@@ -149,6 +149,8 @@ Windows ZIP 解压到含中文和空格且全部文件设为只读的目录后�
 | Linux AMD64 ZIP | `9770a68e10fe7a1ea3dce93143399ffe9662838370f4796a0343795aeffa108f` |
 | Linux AMD64 tar.gz | `3ef7dd3d010cfc7f45f419bfc7eb77828b2c4c8b48637aedf9bf9745c29880d2` |
 
-发布前仍需完成全新独立 Windows 主机和非 WSL Linux 主机验收，为 `hcs-tf` 选择并加入项目许可证，对第三方自动盘点做最终法律审查，并使用获准真实 HCS 租户完成 apply/destroy。`0.1.0-m4k` 保留为修复前候选历史基线，`0.1.0-m4j` 保留为上一候选历史基线，`0.1.0-m4i` 保留为更早的修复前基线。早期 m4f Agent 验收只使用当时的包内 Skill 和工具完成 VPC＋子网路径，结果单列在发布候选报告中，不计入 m4l 的双输入验收。实测摘要见 [发布候选报告](reports/release-candidate.md)、[Linux 运行时验收](reports/linux-runtime-acceptance.md) 和包内 `reports/upstream-signatures.md`。
+当前 `m4n` 已通过独立 Alpine Linux 来宾离线运行与 Windows 开发宿主上的目标 Agent 验收。对外发布仍待全新独立 Windows 主机验收、项目许可证和第三方再分发审查。获准真实 HCS 租户的 apply/destroy 按设计进入单独的部署验收。[M4 发布验收](reports/m4-release-acceptance.md)
+
+`0.1.0-m4k` 保留为修复前候选历史基线，`0.1.0-m4j` 保留为上一候选历史基线，`0.1.0-m4i` 保留为更早的修复前基线。早期 m4f Agent 验收只使用当时的包内 Skill 和工具完成 VPC＋子网路径，结果单列在发布候选报告中，不计入 m4l 的双输入验收。实测摘要见 [发布候选报告](reports/release-candidate.md)、[Linux 运行时验收](reports/linux-runtime-acceptance.md) 和包内 `reports/upstream-signatures.md`。
 
 [开发计划](docs/superpowers/plans/2026-11-30-hcs-terraform-v1.md) · [M0 兼容性实测](m0-poc/reports/compatibility-report.md)
