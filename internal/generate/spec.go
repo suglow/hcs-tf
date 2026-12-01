@@ -233,8 +233,8 @@ func validateArguments(prefix string, arguments map[string]any, schemas map[stri
 			problems = append(problems, fmt.Errorf("%s.arguments.%s is computed-only and cannot be set", prefix, name))
 		}
 	}
-	for name, attribute := range schemas {
-		if attribute.Required && arguments[name] == nil {
+	for _, name := range slices.Sorted(maps.Keys(schemas)) {
+		if schemas[name].Required && arguments[name] == nil {
 			problems = append(problems, fmt.Errorf("%s.arguments.%s is required", prefix, name))
 		}
 	}
@@ -298,7 +298,8 @@ func validateBlocks(prefix string, resource Resource, schemas map[string]blockTy
 			*assertions = append(*assertions, collected...)
 		}
 	}
-	for name, schema := range schemas {
+	for _, name := range slices.Sorted(maps.Keys(schemas)) {
+		schema := schemas[name]
 		if schema.MinItems > 0 && len(resource.Blocks[name]) < schema.MinItems {
 			message := fmt.Sprintf("%s.blocks.%s requires at least %d item(s)", prefix, name, schema.MinItems)
 			duplicate := false
