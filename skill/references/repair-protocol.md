@@ -18,7 +18,7 @@ Successful initialization:
 - records SHA256 values for the confirmed spec and assertion;
 - writes `session.json` with `status=ready`.
 
-If the confirmed specification fails to decode, generate, or pass mock validation, initialization stores the submitted bytes and the failure detail and returns 1 with `status=handoff` and `handoff_reason=confirmed_expectation_failed`. Use a new output directory to initialize with a corrected confirmation.
+Invalid confirmed inputs or failed mock assertions produce exit 1 and `handoff_reason=confirmed_expectation_failed`. Use a new output directory to initialize with a corrected confirmation. A filesystem failure during generation produces exit 2 at the workspace stage. When the session can be saved it records `handoff_reason=runtime_failure`.
 
 ## Run a candidate round
 

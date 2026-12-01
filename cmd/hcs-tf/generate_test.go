@@ -55,6 +55,25 @@ func writeGenerateSpec(t *testing.T, contents string) string {
 	return path
 }
 
+func TestGenerateReportsUnusableOutputAsWorkspaceFailure(t *testing.T) {
+	spec := writeGenerateSpec(t, vpcSubnetSpec)
+	for _, output := range []string{spec, filepath.Join(spec, "project")} {
+		var out bytes.Buffer
+		code := run([]string{"generate", "--bundle", catalogRoot, "--spec", spec, "--out", output}, &out)
+		var result report
+		if err := json.Unmarshal(out.Bytes(), &result); err != nil {
+			t.Fatal(err)
+		}
+		if code != 2 || result.Stage != "workspace" || result.Detail == "" {
+			t.Errorf("unusable output exit %d: %s", code, out.String())
+		}
+	}
+	data, err := os.ReadFile(spec)
+	if err != nil || string(data) != vpcSubnetSpec {
+		t.Fatalf("existing file changed: %v", err)
+	}
+}
+
 func TestGenerateCreatesReusableVPCSubnetProject(t *testing.T) {
 	spec := writeGenerateSpec(t, vpcSubnetSpec)
 	output := filepath.Join(t.TempDir(), "project")

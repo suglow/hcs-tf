@@ -55,10 +55,22 @@ func runGenerateWithExecutable(args []string, out io.Writer, executable string) 
 	}
 	result, err := generate.Generate(c, spec, *output, providerLock)
 	if err != nil {
-		return fail("generate", err, 1)
+		stage, code := generationFailure(err)
+		return fail(stage, err, code)
 	}
 	if err := json.NewEncoder(out).Encode(result); err != nil {
 		return 2
 	}
 	return 0
+}
+
+// Generate returns filesystem errors from staging or publishing the project.
+// Retrying with a different spec cannot correct those errors.
+func generationFailure(err error) (string, int) {
+	var pathErr *os.PathError
+	var linkErr *os.LinkError
+	if errors.As(err, &pathErr) || errors.As(err, &linkErr) {
+		return "workspace", 2
+	}
+	return "generate", 1
 }

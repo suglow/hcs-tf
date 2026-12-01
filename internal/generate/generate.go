@@ -53,7 +53,7 @@ func Generate(c catalog.Catalog, spec Spec, output string, providerLock []byte) 
 		return report, err
 	}
 	if _, err := os.Lstat(output); err == nil {
-		return report, fmt.Errorf("output path already exists: %s", output)
+		return report, &os.PathError{Op: "create project", Path: output, Err: os.ErrExist}
 	} else if !os.IsNotExist(err) {
 		return report, err
 	}

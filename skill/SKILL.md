@@ -36,13 +36,13 @@ hcs-tf generate --spec <spec.json> --out <project-r1> --json
 hcs-tf validate --project <project-r1> --out <runs> --json
 ```
 
-Generation exit code 1 identifies a spec or generation error. Validation exit code 1 identifies a project or assertion failure. Exit code 2 identifies a usage, package, or runtime failure. A validation pass needs `"status":"passed"`, `"stage":"test"`, and `"passed"` equal to `"expected"`.
+Generation exit code 1 identifies an invalid spec. Validation exit code 1 identifies a project or assertion failure. Exit code 2 identifies a usage, workspace, package, or runtime failure. For a workspace error, use the diagnostic to correct the output path or its permissions. A validation pass needs `"status":"passed"`, `"stage":"test"`, and `"passed"` equal to `"expected"`.
 
 Keep the JSON stdout, `generation-report.json`, validation report, and stage outputs.
 
 ## Repair within the agreed bound
 
-Before the first repair round, turn the customer's confirmed relationships into a separate acceptance specification. It must contain every intended reference, including relationships that the first candidate is known to omit. State the confirmed outcome in `--intent`. Run:
+Before the first repair round, record the customer's confirmed values and relationships in a separate acceptance specification. Include explicit inputs such as the allowed ports and source CIDR, tenant variable bindings, and every intended reference, including relationships that the first candidate is known to omit. State the confirmed outcome in `--intent`. Run:
 
 ```text
 hcs-tf repair init --expected-spec <confirmed-spec.json> --intent "<confirmed relationship>" --out <repair-session> --json

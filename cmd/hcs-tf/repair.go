@@ -190,7 +190,8 @@ func repairInit(
 	confirmedProject := filepath.Join(confirmedDir, "project")
 	session.ExpectedGeneration, err = generate.Generate(c, spec, confirmedProject, providerLock)
 	if err != nil {
-		session.ExpectedValidation = repair.Validation{ExitCode: 1, Stage: "generate", Status: "failed", Detail: err.Error()}
+		stage, code := generationFailure(err)
+		session.ExpectedValidation = repair.Validation{ExitCode: code, Stage: stage, Status: "failed", Detail: err.Error()}
 		return finishRepairInit(output, session, out)
 	}
 	confirmedAssertion := filepath.Join(confirmedDir, "mock.tftest.hcl")
@@ -320,7 +321,8 @@ func repairRun(
 		round.Generation, err = generate.Generate(c, spec, project, providerLock)
 		switch {
 		case err != nil:
-			code = reportRepairFailure(&validationReport, runs, "generate", err, 1)
+			stage, exitCode := generationFailure(err)
+			code = reportRepairFailure(&validationReport, runs, stage, err, exitCode)
 		default:
 			round.Project = project
 			if err = copyFile(session.ConfirmedAssertion, filepath.Join(project, "mock.tftest.hcl")); err != nil {
