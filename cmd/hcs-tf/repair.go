@@ -9,8 +9,11 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"maps"
 	"os"
 	"path/filepath"
+	"slices"
+	"strings"
 
 	"hcs-tf/internal/catalog"
 	"hcs-tf/internal/generate"
@@ -266,7 +269,8 @@ func repairRun(
 	if err != nil {
 		return writeRepairFailure(out, "catalog", err, 2)
 	}
-	if err = verifyRepairConfirmation(c, session); err != nil {
+	confirmed, err := loadVerifiedRepairSpec(c, session)
+	if err != nil {
 		return writeRepairFailure(out, "workspace", err, 2)
 	}
 	specData, err := os.ReadFile(specPath)
@@ -324,10 +328,12 @@ func repairRun(
 			stage, exitCode := generationFailure(err)
 			code = reportRepairFailure(&validationReport, runs, stage, err, exitCode)
 		default:
-			round.Project = project
-			if err = copyFile(session.ConfirmedAssertion, filepath.Join(project, "mock.tftest.hcl")); err != nil {
+			if err = checkConfirmedResources(confirmed, spec); err != nil {
+				code = reportRepairFailure(&validationReport, runs, "spec", err, 1)
+			} else if err = copyFile(session.ConfirmedAssertion, filepath.Join(project, "mock.tftest.hcl")); err != nil {
 				code = reportRepairFailure(&validationReport, runs, "workspace", err, 2)
 			} else {
+				round.Project = project
 				code = validateProjectWithRuntime(root, project, runs, &validationReport, loadRuntime)
 			}
 		}
@@ -428,33 +434,54 @@ func validationSummary(validationReport *report, code int) repair.Validation {
 	}
 }
 
-func verifyRepairConfirmation(c catalog.Catalog, session repairSession) error {
+func checkConfirmedResources(confirmed, candidate generate.Spec) error {
+	expected := make(map[string]bool, len(confirmed.Resources))
+	for _, resource := range confirmed.Resources {
+		expected[resource.Type+"."+resource.LogicalID] = true
+	}
+	var extra []string
+	for _, resource := range candidate.Resources {
+		address := resource.Type + "." + resource.LogicalID
+		if !expected[address] {
+			extra = append(extra, address)
+		}
+		delete(expected, address)
+	}
+	if len(expected) == 0 && len(extra) == 0 {
+		return nil
+	}
+	slices.Sort(extra)
+	return fmt.Errorf("candidate resources differ from the confirmed specification (unconfirmed: %s; missing: %s)",
+		strings.Join(extra, ", "), strings.Join(slices.Sorted(maps.Keys(expected)), ", "))
+}
+
+func loadVerifiedRepairSpec(c catalog.Catalog, session repairSession) (generate.Spec, error) {
 	specBytes, err := os.ReadFile(session.ConfirmedSpec)
 	if err != nil {
-		return fmt.Errorf("read confirmed specification: %w", err)
+		return generate.Spec{}, fmt.Errorf("read confirmed specification: %w", err)
 	}
 	if dataSHA256(specBytes) != session.ConfirmedSpecSHA256 {
-		return errors.New("confirmed specification changed during the repair session")
+		return generate.Spec{}, errors.New("confirmed specification changed during the repair session")
 	}
 	assertionHash, err := fileSHA256(session.ConfirmedAssertion)
 	if err != nil {
-		return fmt.Errorf("read confirmed assertion: %w", err)
+		return generate.Spec{}, fmt.Errorf("read confirmed assertion: %w", err)
 	}
 	if assertionHash != session.ConfirmedAssertionSHA256 {
-		return errors.New("confirmed assertion changed during the repair session")
+		return generate.Spec{}, errors.New("confirmed assertion changed during the repair session")
 	}
 	spec, err := generate.Decode(bytes.NewReader(specBytes))
 	if err != nil {
-		return fmt.Errorf("decode confirmed specification: %w", err)
+		return generate.Spec{}, fmt.Errorf("decode confirmed specification: %w", err)
 	}
 	test, err := generate.AcceptanceTest(c, spec)
 	if err != nil {
-		return fmt.Errorf("render confirmed acceptance test: %w", err)
+		return generate.Spec{}, fmt.Errorf("render confirmed acceptance test: %w", err)
 	}
 	if dataSHA256(test) != assertionHash {
-		return errors.New("confirmed assertion differs from the current generator; use repair init with the confirmed spec and a new output directory")
+		return generate.Spec{}, errors.New("confirmed assertion differs from the current generator; use repair init with the confirmed spec and a new output directory")
 	}
-	return nil
+	return spec, nil
 }
 
 func persistRepairSession(sessionPath string, session repairSession) error {

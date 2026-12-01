@@ -12,6 +12,44 @@ import (
 	"hcs-tf/internal/repair"
 )
 
+func TestRepairRejectsUnconfirmedResources(t *testing.T) {
+	root := os.Getenv("HCS_TF_TEST_PACKAGE")
+	if root == "" {
+		t.Skip("set HCS_TF_TEST_PACKAGE to run Terraform")
+	}
+	confirmed := writeGenerateSpec(t, webServiceSpec)
+	var spec struct {
+		SchemaVersion int               `json:"schema_version"`
+		Name          string            `json:"name"`
+		Variables     json.RawMessage   `json:"variables"`
+		Resources     []json.RawMessage `json:"resources"`
+	}
+	if err := json.Unmarshal([]byte(webServiceSpec), &spec); err != nil {
+		t.Fatal(err)
+	}
+	spec.Resources = append(spec.Resources, json.RawMessage(`{
+		"logical_id":"extra_https",
+		"type":"hcs_networking_secgroup_rule",
+		"arguments":{"security_group_id":{"$ref":"web.id"},"direction":"ingress","ethertype":"IPv4","protocol":"tcp","port_range_min":443,"port_range_max":443,"remote_ip_prefix":"0.0.0.0/0"}
+	}`))
+	candidate, err := json.Marshal(spec)
+	if err != nil {
+		t.Fatal(err)
+	}
+	session := filepath.Join(t.TempDir(), "session")
+	if code, _, raw := runRealAcceptanceRepair(t, root, "init", "--expected-spec", confirmed, "--intent", "Manage exactly one TCP 80 ingress rule", "--out", session); code != 0 {
+		t.Fatalf("init exit %d: %s", code, raw)
+	}
+	code, result, raw := runRealAcceptanceRepair(t, root, "run", "--session", session, "--spec", writeGenerateSpec(t, string(candidate)))
+	if code != 1 || result.Stage != "spec" || result.Status != repair.StatusNeedsRepair || !strings.Contains(result.Detail, "hcs_networking_secgroup_rule.extra_https") {
+		t.Fatalf("unconfirmed rule exit %d: %s", code, raw)
+	}
+	code, result, raw = runRealAcceptanceRepair(t, root, "run", "--session", session, "--spec", confirmed)
+	if code != 0 || result.Round != 2 || result.Validation.Passed != 1 {
+		t.Fatalf("restored confirmed topology exit %d: %s", code, raw)
+	}
+}
+
 func TestRepairEnforcesConfirmedScalarInputs(t *testing.T) {
 	root := os.Getenv("HCS_TF_TEST_PACKAGE")
 	if root == "" {
