@@ -373,19 +373,20 @@ func renderTest(spec resolvedSpec) (string, error) {
 }
 
 func renderAssertionValue(assertion assertion) (string, error) {
+	var expected string
 	switch assertion.kind {
 	case assertionReference:
 		return hclStringLiteral(mockID(assertion.reference.resource)), nil
 	case assertionVariable:
-		return "var." + assertion.variable, nil
+		expected = "var." + assertion.variable
 	case assertionLiteral:
 		switch value := assertion.literal.(type) {
 		case string:
-			return hclStringLiteral(value), nil
+			expected = hclStringLiteral(value)
 		case json.Number:
-			return value.String(), nil
+			expected = value.String()
 		case bool:
-			return strconv.FormatBool(value), nil
+			expected = strconv.FormatBool(value)
 		case nil:
 			return "null", nil
 		default:
@@ -396,6 +397,11 @@ func renderAssertionValue(assertion assertion) (string, error) {
 	default:
 		return "", fmt.Errorf("unsupported collection assertion kind %d", assertion.kind)
 	}
+	if assertion.scalarType != "" {
+		// Match the conversion Terraform applies to configured provider attributes.
+		expected = "to" + assertion.scalarType + "(" + expected + ")"
+	}
+	return expected, nil
 }
 
 func renderCollectionLiteral(kind valueCollectionKind, expected []string) string {

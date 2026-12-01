@@ -99,6 +99,7 @@ type assertion struct {
 	kind            assertionKind
 	reference       reference
 	variable        string
+	scalarType      string
 	literal         any
 	collection      bool
 	collectionKind  valueCollectionKind
@@ -331,7 +332,7 @@ func collectAttributeAssertions(
 			resource,
 			path,
 			values[name],
-			attributes[name].stringCollectionKind(),
+			attributes[name],
 			variables,
 			resources,
 			schemas,
@@ -348,11 +349,13 @@ func collectValueAssertions(
 	resource Resource,
 	path []pathPart,
 	value any,
-	collectionKind valueCollectionKind,
+	attribute attributeSchema,
 	variables map[string]Variable,
 	resources map[string]Resource,
 	schemas map[string]resourceSchema,
 ) ([]assertion, error) {
+	collectionKind := attribute.stringCollectionKind()
+	scalarType := attribute.scalarType()
 	if name, ok, err := parseVariable(value); err != nil {
 		return nil, err
 	} else if ok {
@@ -368,12 +371,13 @@ func collectValueAssertions(
 				collectionKind.name(),
 			)
 		}
-		if collectionKind != collectionNone || isScalarRelationship(resource.Type, path) {
+		if collectionKind != collectionNone || scalarType != "" {
 			return []assertion{{
 				resource:        resource,
 				path:            path,
 				kind:            assertionVariable,
 				variable:        name,
+				scalarType:      scalarType,
 				collection:      collectionKind != collectionNone,
 				collectionKind:  collectionKind,
 				wholeCollection: collectionKind != collectionNone,
@@ -399,7 +403,7 @@ func collectValueAssertions(
 		var assertions []assertion
 		for _, name := range slices.Sorted(maps.Keys(typed)) {
 			childPath := append(slices.Clone(path), pathPart{name: name, mapKey: true})
-			collected, err := collectValueAssertions(resource, childPath, typed[name], collectionNone, variables, resources, schemas)
+			collected, err := collectValueAssertions(resource, childPath, typed[name], attributeSchema{}, variables, resources, schemas)
 			if err != nil {
 				return nil, fmt.Errorf("%s: %w", name, err)
 			}
@@ -504,7 +508,7 @@ func collectValueAssertions(
 				continue
 			}
 			childPath := append(slices.Clone(path), pathPart{index: i, hasIndex: true, indexOnly: true})
-			collected, err := collectValueAssertions(resource, childPath, item, collectionNone, variables, resources, schemas)
+			collected, err := collectValueAssertions(resource, childPath, item, attributeSchema{}, variables, resources, schemas)
 			if err != nil {
 				return nil, fmt.Errorf("item %d: %w", i, err)
 			}
@@ -512,23 +516,22 @@ func collectValueAssertions(
 		}
 		return assertions, nil
 	}
-	if value, ok := value.(string); ok && isScalarRelationship(resource.Type, path) {
-		return []assertion{{resource: resource, path: path, kind: assertionLiteral, literal: value}}, nil
+	if value != nil && scalarType != "" {
+		return []assertion{{resource: resource, path: path, kind: assertionLiteral, literal: value, scalarType: scalarType}}, nil
 	}
 	return nil, nil
 }
 
-func isScalarRelationship(resourceType string, path []pathPart) bool {
-	field := path[len(path)-1].name
-	switch resourceType {
-	case "hcs_vpc_subnet":
-		return len(path) == 3 && field == "vpc_id"
-	case "hcs_networking_secgroup_rule":
-		return len(path) == 3 && (field == "security_group_id" || field == "remote_group_id")
-	case "hcs_ecs_compute_instance":
-		return len(path) == 4 && path[2].name == "network" && (field == "uuid" || field == "port")
+func (s attributeSchema) scalarType() string {
+	switch string(s.Type) {
+	case `"string"`:
+		return "string"
+	case `"number"`:
+		return "number"
+	case `"bool"`:
+		return "bool"
 	default:
-		return false
+		return ""
 	}
 }
 

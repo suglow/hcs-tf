@@ -12,6 +12,38 @@ import (
 	"hcs-tf/internal/repair"
 )
 
+func TestRepairEnforcesConfirmedScalarInputs(t *testing.T) {
+	root := os.Getenv("HCS_TF_TEST_PACKAGE")
+	if root == "" {
+		t.Skip("set HCS_TF_TEST_PACKAGE to run Terraform")
+	}
+	for _, tc := range []struct{ name, from, to, diagnostic string }{
+		{"port range", ": 80,", ": 443,", "port_range_min"},
+		{"ingress source", "0.0.0.0/0", "10.0.0.0/8", "remote_ip_prefix"},
+		{"image input", `"$var": "image_id"`, `"$var": "flavor_id"`, "image_id"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Terraform accepts a string representation for a numeric attribute.
+			confirmed := writeGenerateSpec(t, strings.ReplaceAll(webServiceSpec, ": 80,", `: "80",`))
+			session := filepath.Join(t.TempDir(), "session")
+			code, _, out := runRealAcceptanceRepair(t, root, "init", "--expected-spec", confirmed, "--intent", "Preserve approved network policy and ECS inputs", "--out", session)
+			if code != 0 {
+				t.Fatalf("init exit %d: %s", code, out)
+			}
+			changed := writeGenerateSpec(t, strings.ReplaceAll(webServiceSpec, tc.from, tc.to))
+			code, result, out := runRealAcceptanceRepair(t, root, "run", "--session", session, "--spec", changed)
+			if code != 1 || result.Status != repair.StatusNeedsRepair || result.Stage != "test" || !strings.Contains(string(out), tc.diagnostic) {
+				t.Fatalf("changed %s exit %d: %s", tc.name, code, out)
+			}
+			equivalent := writeGenerateSpec(t, webServiceSpec)
+			code, result, out = runRealAcceptanceRepair(t, root, "run", "--session", session, "--spec", equivalent)
+			if code != 0 || result.Status != repair.StatusPassed || result.Validation.Passed != 1 {
+				t.Fatalf("restored %s exit %d: %s", tc.name, code, out)
+			}
+		})
+	}
+}
+
 func TestRepairRejectsChangedExternalVPCBinding(t *testing.T) {
 	root := os.Getenv("HCS_TF_TEST_PACKAGE")
 	if root == "" {
