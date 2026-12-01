@@ -57,7 +57,41 @@ hcs-tf generate --spec "$pkg/examples/spec-v1-vpc-subnet.json" --out case1-proje
 hcs-tf validate --project case1-project --out runs --json
 ```
 
-目录显示 HCS Provider 支持的类型和字段。打开生成的 `case1-project/main.tf`，核对 `application.vpc_id` 引用的是 `hcs_vpc.edge.id`。工程还包含锁文件、`mock.tftest.hcl`、`generation-report.json` 和交付说明。验证预期 `status=passed`、`stage=test`、`expected=1`、`passed=1`。这里的 1/1 是一个 mock plan 测试用例，覆盖其中的多条断言。输出中 `report` 指向持久化验证报告。
+### 实际生成的 `case1-project/main.tf`
+
+以下是用最终包运行上述命令生成的完整文件。
+
+```hcl
+terraform {
+  required_version = "= 1.17.1"
+
+  required_providers {
+    hcs = {
+      source  = "huaweicloud/hcs"
+      version = "= 2.4.29"
+    }
+  }
+}
+
+resource "hcs_vpc" "edge" {
+  cidr = "10.40.0.0/16"
+  name = "edge"
+}
+
+resource "hcs_vpc" "compute" {
+  cidr = "10.41.0.0/16"
+  name = "compute"
+}
+
+resource "hcs_vpc_subnet" "application" {
+  cidr       = "10.40.1.0/24"
+  gateway_ip = "10.40.1.1"
+  name       = "application"
+  vpc_id     = hcs_vpc.edge.id
+}
+```
+
+目录显示 HCS Provider 支持的类型和字段。检查 `application.vpc_id` 是否引用 `hcs_vpc.edge.id`。工程还包含锁文件、`mock.tftest.hcl`、`generation-report.json` 和交付说明。验证预期 `status=passed`、`stage=test`、`expected=1`、`passed=1`。这里的 1/1 是一个 mock plan 测试用例，覆盖其中的多条断言。输出中 `report` 指向持久化验证报告。
 
 `validate` 也可验证已有的本地扁平 HCS 工程。已有工程需要固定版本的 HCS Provider，以及放在根目录或 `tests/`、显式运行 `command = plan` 的 HCS mock 测试。[验证边界](validation-and-repair.md)
 
@@ -88,7 +122,91 @@ hcs-tf generate --spec "$pkg/examples/spec-v1-secgroup-ecs.json" --out case2-pro
 hcs-tf validate --project case2-project --out runs --json
 ```
 
-预期 mock plan 通过 1/1。交付前打开 `main.tf`，检查网卡引用 `application` 子网、ECS 挂载 `web` 组以及 TCP 80 规则属于 `web`。确认镜像、规格、可用区仍是变量。真实部署使用客户批准的镜像、规格、可用区、磁盘类型和入站来源。
+### 实际生成的 `case2-project/main.tf`
+
+以下是用最终包运行上述命令生成的完整文件。
+
+```hcl
+terraform {
+  required_version = "= 1.17.1"
+
+  required_providers {
+    hcs = {
+      source  = "huaweicloud/hcs"
+      version = "= 2.4.29"
+    }
+  }
+}
+
+variable "availability_zone" {
+  type        = string
+  description = "Approved availability zone"
+}
+
+variable "flavor_id" {
+  type        = string
+  description = "Approved HCS ECS flavor identifier"
+}
+
+variable "image_id" {
+  type        = string
+  description = "Approved HCS image identifier"
+}
+
+resource "hcs_vpc" "edge" {
+  cidr = "10.50.0.0/16"
+  name = "edge"
+}
+
+resource "hcs_vpc_subnet" "application" {
+  cidr       = "10.50.1.0/24"
+  gateway_ip = "10.50.1.1"
+  name       = "application"
+  vpc_id     = hcs_vpc.edge.id
+}
+
+resource "hcs_vpc_subnet" "data" {
+  cidr       = "10.50.2.0/24"
+  gateway_ip = "10.50.2.1"
+  name       = "data"
+  vpc_id     = hcs_vpc.edge.id
+}
+
+resource "hcs_networking_secgroup" "web" {
+  description = "Web traffic"
+  name        = "web"
+}
+
+resource "hcs_networking_secgroup" "admin" {
+  description = "Administrative access"
+  name        = "admin"
+}
+
+resource "hcs_networking_secgroup_rule" "allow_http" {
+  direction         = "ingress"
+  ethertype         = "IPv4"
+  port_range_max    = 80
+  port_range_min    = 80
+  protocol          = "tcp"
+  remote_ip_prefix  = "0.0.0.0/0"
+  security_group_id = hcs_networking_secgroup.web.id
+}
+
+resource "hcs_ecs_compute_instance" "server" {
+  availability_zone  = var.availability_zone
+  flavor_id          = var.flavor_id
+  image_id           = var.image_id
+  name               = "server"
+  security_group_ids = [hcs_networking_secgroup.web.id]
+  system_disk_size   = 40
+  system_disk_type   = "business_type_01"
+  network {
+    uuid = hcs_vpc_subnet.application.id
+  }
+}
+```
+
+预期 mock plan 通过 1/1。交付前检查网卡引用 `application` 子网、ECS 挂载 `web` 组以及 TCP 80 规则属于 `web`。确认镜像、规格、可用区仍是变量。真实部署使用客户批准的镜像、规格、可用区、磁盘类型和入站来源。
 
 ## 案例 3　在既有 VPC 中新建子网
 
@@ -125,7 +243,35 @@ hcs-tf generate --spec existing-vpc.json --out case3-project --json
 hcs-tf validate --project case3-project --out runs --json
 ```
 
-预期 mock plan 通过 1/1，`main.tf` 中的 `vpc_id` 为 `var.existing_vpc_id`，本工程只声明子网资源。mock 测试使用样例变量值。真实部署前提供 VPC UUID，并核对它的租户、区域和 CIDR，以及新子网地址段是否可用。
+### 实际生成的 `case3-project/main.tf`
+
+以下是用最终包运行上述命令生成的完整文件。
+
+```hcl
+terraform {
+  required_version = "= 1.17.1"
+
+  required_providers {
+    hcs = {
+      source  = "huaweicloud/hcs"
+      version = "= 2.4.29"
+    }
+  }
+}
+
+variable "existing_vpc_id" {
+  type = string
+}
+
+resource "hcs_vpc_subnet" "application" {
+  cidr       = "10.60.1.0/24"
+  gateway_ip = "10.60.1.1"
+  name       = "application"
+  vpc_id     = var.existing_vpc_id
+}
+```
+
+预期 mock plan 通过 1/1。这里唯一的 `resource` 是子网，`vpc_id` 通过变量引用既有 VPC。mock 测试使用样例变量值。真实部署前提供 VPC UUID，并核对它的租户、区域和 CIDR，以及新子网地址段是否可用。
 
 如果客户的意图是**接管既有 VPC**，应另走状态导入流程，并审阅真实 `terraform plan`。同名 VPC 不会自动绑定到当前 Terraform state。当前 Skill 支持以上变量引用方式，状态导入属于独立部署步骤。[Terraform 导入现有资源](https://developer.hashicorp.com/terraform/language/import/single-resource)
 
@@ -150,6 +296,17 @@ hcs-tf repair run --session case4-session --spec "$pkg/examples/spec-v1-vpc-subn
 ```
 
 预期返回 0，`status=passed`、`round=2`，验证通过 1/1。保存 `handoff.json` 以及其中引用的两个轮次报告。若连续两轮诊断相同且候选无实质变化，或第三轮仍失败，依照 `handoff_reason` 转人工。退出码 2 时先看具体工作区或运行时诊断。若保存会话失败，排除故障后可以用同一候选重试原轮次。[修复协议](../skill/references/repair-protocol.md)
+
+### 两轮实际生成的 HCL 对比
+
+下面是 `round-1/project/main.tf` 和 `round-2/project/main.tf` 的唯一差异，位于 `hcs_vpc_subnet.application`。
+
+```diff
+-  vpc_id     = hcs_vpc.compute.id
++  vpc_id     = hcs_vpc.edge.id
+```
+
+第一轮报告的断言诊断为 `hcs_vpc_subnet.application.vpc_id must reference edge.id.`。第二轮完整的 `main.tf` 与案例 1 展示的文件一致。
 
 ## 交付给部署人员
 
