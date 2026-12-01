@@ -40,6 +40,8 @@ func sourcesFor(name, kind string) (Sources, []Note) {
 		switch name {
 		case "hcs_vpc_subnet":
 			return refs, []Note{{"cidr", "The subnet CIDR must be within its VPC CIDR.", refs.Documentation}}
+		case "hcs_networking_secgroup_rule":
+			return refs, []Note{{"action", "Conflicts with port_range_min and port_range_max.", refs.Documentation}}
 		case "hcs_ecs_compute_instance":
 			return refs, []Note{{"security_groups", "Conflicts with security_group_ids.", refs.Implementation}}
 		}

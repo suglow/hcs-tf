@@ -33,6 +33,25 @@ func TestCatalogProvenance(t *testing.T) {
 	}
 	t.Fatal("missing sourced subnet CIDR constraint")
 }
+func TestCatalogReportsRuleActionPortConflict(t *testing.T) {
+	code, raw := catalogCommand(t, catalogRoot, "show", "hcs_networking_secgroup_rule")
+	var entry struct {
+		Sources sourceInfo
+		Notes   []struct{ Field, Text, Source string }
+	}
+	if err := json.Unmarshal(raw, &entry); err != nil || code != 0 {
+		t.Fatalf("catalog exit %d: %s (%v)", code, raw, err)
+	}
+	for _, note := range entry.Notes {
+		if note.Field == "action" && strings.Contains(note.Text, "port_range_min") &&
+			strings.Contains(note.Text, "port_range_max") && strings.Contains(note.Text, "Conflicts") &&
+			note.Source == entry.Sources.Documentation && strings.HasSuffix(note.Source, "/docs/resources/networking_secgroup_rule.md") {
+			return
+		}
+	}
+	t.Fatalf("missing sourced action/port conflict: %+v", entry.Notes)
+}
+
 func TestCatalogReferencesResolveInSourceArchive(t *testing.T) {
 	root := os.Getenv("HCS_TF_TEST_PACKAGE")
 	if root == "" {
