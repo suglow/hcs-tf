@@ -33,4 +33,4 @@ Windows 原始日志在本地 `runs/m4n-acceptance/windows-3251b39e/out/`，Linu
 
 三个归档的 SHA256 均匹配随附摘要。两种 Linux 归档的逐文件内容和权限一致。两端各 417 个安装文件在验收前后摘要一致。Windows 完整回归 `go test -mod=readonly -count=1 ./...` 和 `go vet -mod=readonly ./...` 均通过。完整回归启用了固定版本的真实运行时，并逐归档核验了 SBOM 的 388 条许可证文件引用。
 
-正式分发仍待全新独立 Windows 和非 WSL Linux 主机验收、项目许可证选择及第三方再分发审查。本轮验证范围为本地 mock plan，真实 HCS 租户的权限、配额与部署行为留待租户验收。
+本轮验证范围为本地 mock plan。后续在独立 Windows Sandbox 和 Alpine Linux 来宾上的验收与发行状态见 [M4 发布验收](m4-release-acceptance.md)。真实 HCS 租户的权限、配额与部署行为留待租户验收。

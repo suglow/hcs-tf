@@ -20,6 +20,22 @@
 
 另用系统 PowerShell 5.1 和 `tar.exe` 从同一 ZIP 在短路径解包，复跑两套正向用例和三条修复路径，结果与目标 Agent 验收一致。在较深的工作区目录中，PowerShell 5.1 的解包或读写文件属性会遇到长路径问题。干净主机可使用短路径完成验收。开发宿主日志位于 `runs/m4-release-acceptance/windows-native-results/`。
 
+## 独立 Windows Sandbox 来宾
+
+2026 年 12 月 1 日使用新建的 Windows Sandbox 运行验收。来宾为 Windows 11 Enterprise AMD64 build 26100，账户为 `WDAGUtilityAccount`，使用系统 PowerShell 5.1.26100.9818。WSB 配置关闭网络和剪贴板共享，仅映射只读输入目录和专用报告输出目录。来宾没有网卡或默认路由，启动时未找到 Python、Go、Terraform、Docker 或 `hcs-tf`，Provider 通过本机回环完成握手。[微软 Windows Sandbox 配置](https://learn.microsoft.com/en-us/windows/security/application-security/application-isolation/windows-sandbox/windows-sandbox-configure-using-wsb-file)
+
+在来宾本地用系统 `tar.exe` 解开最终 Windows ZIP，将安装文件设为只读，从包外目录运行并将 `PATH` 指向不存在的目录。包内 `version`、`doctor` 和目录查询均通过。来宾核对的归档 SHA256 为 `90399334e1d72ad8f58fe503dc266f7c0ef2eea5a4b15707425681acaf187dff`，417 个安装文件的摘要前后一致。
+
+| 场景 | 干净 Windows 结果 | run ID |
+|---|---|---|
+| 从目标 Agent 的文本 spec 生成 | mock plan 1/1 | `8d58539e989e0e0031a1a4107f21006f` |
+| 从目标 Agent 的架构图 spec 生成 | mock plan 1/1 | `095817cf86b3db9c075eaeda12af86d7` |
+| 确认 TCP 80，候选改为 443，再恢复 80 | 在 test 失败，纠正后通过 | `a919cd65f11d94592cd2d050307796cf`、`fddd57e09b097a78a9ec71f27db08a1e` |
+| 子网错连 VPC，再恢复原关联 | 在 test 失败，纠正后通过 | `3e16fb79adbc94eae44f7d5d2f3859fa`、`c6aa08a09690d3c60ed721f6c537fafa` |
+| 重复提交错连 VPC | 诊断指纹一致，第二轮以 `repeated_diagnostic_without_meaningful_change` 交接 | `e509b091819f36e75eb2b4b5ad82f6c4`、`7f8237e078f95d6cc13c8eeb95b969a5` |
+
+WSB 配置、来宾环境、控制台记录与原始报告已保存到 `runs/m4-windows-sandbox/clean/`。报告从来宾复制到宿主，保留原始的来宾路径。宿主按相对路径复核了六个修复轮次的报告、退出码和 run ID。
+
 ## 独立 Alpine Linux 来宾
 
 以 QEMU 10.2.1 软件模拟启动官方 Alpine 3.22.8 x86_64 虚拟机镜像，来宾使用独立的 `6.12.115-0-virt` 内核。镜像 SHA256 为 `93ccf2243ee4fc19c78063774f92ff3d328390bae76bda5bfeaf42db46ce5059`。虚拟机没有网卡，启动后仅启用回环，系统中没有 Python、Go、Terraform 或 Docker。使用系统 `tar` 解开候选 tar.gz，将安装目录设为只读，以 UID 65534 和 `PATH=/nonexistent` 运行包内 CLI。Linux 用例使用本轮 Windows 目标 Agent 生成的两份确认 spec。[Alpine 官方镜像目录](https://dl-cdn.alpinelinux.org/alpine/v3.22/releases/x86_64/)
@@ -35,13 +51,13 @@
 
 ## 发布签收状态
 
-独立干净 Windows AMD64 离线验收待完成。当前 Windows 宿主是已有开发环境。此轮未找到可直接启动的 Windows Sandbox 或已授权的干净来宾。Windows 原生验收脚本 `runs/m4-release-acceptance/clean-windows.ps1` 已在开发宿主复跑。
+候选 `0.1.0-m4n` 已完成 M4 技术验收，覆盖目标 Agent、独立 Windows Sandbox 和独立 Alpine 来宾。对外分发仍待项目许可证选择及第三方再分发审查。
 
 真实 HCS 账户权限、配额及部署行为按设计进入单独的租户部署验收。
 
 ## 证据校验
 
-使用 `reports/m4-release-acceptance.json` 记录归档 SHA256 和各平台两份成功的 mock plan。运行 `TestCurrentCandidateAcceptanceEvidence` 时，`HCS_TF_TEST_CURRENT_CANDIDATE_DIR` 指向归档目录，`HCS_TF_TEST_ACCEPTANCE_RUNS` 指向本机 `runs/` 根目录，可核对归档本体、sidecar、版本、平台和报告 run ID。发布签收另以各项运行环境和发行审核记录为准。
+使用 `reports/m4-release-acceptance.json` 记录归档 SHA256 和两个独立来宾各自的两份成功 mock plan。运行 `TestCurrentCandidateAcceptanceEvidence` 时，`HCS_TF_TEST_CURRENT_CANDIDATE_DIR` 指向归档目录，`HCS_TF_TEST_ACCEPTANCE_RUNS` 指向本机 `runs/` 根目录，可核对归档本体、sidecar、版本、平台和报告 run ID。运行环境和发行审核以各自记录为准。
 
 ## 免费分发的权属确认
 

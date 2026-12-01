@@ -149,7 +149,7 @@ Windows ZIP 解压到含中文和空格且全部文件设为只读的目录后�
 | Linux AMD64 ZIP | `9770a68e10fe7a1ea3dce93143399ffe9662838370f4796a0343795aeffa108f` |
 | Linux AMD64 tar.gz | `3ef7dd3d010cfc7f45f419bfc7eb77828b2c4c8b48637aedf9bf9745c29880d2` |
 
-当前 `m4n` 已通过独立 Alpine Linux 来宾离线运行与 Windows 开发宿主上的目标 Agent 验收。对外发布仍待全新独立 Windows 主机验收、项目许可证和第三方再分发审查。获准真实 HCS 租户的 apply/destroy 按设计进入单独的部署验收。[M4 发布验收](reports/m4-release-acceptance.md)
+当前 `m4n` 已通过目标 Agent 验收，以及独立 Windows Sandbox 和 Alpine Linux 来宾的离线验收。对外发布仍待项目许可证和第三方再分发审查。获准真实 HCS 租户的 apply/destroy 按设计进入单独的部署验收。[M4 发布验收](reports/m4-release-acceptance.md)
 
 `0.1.0-m4k` 保留为修复前候选历史基线，`0.1.0-m4j` 保留为上一候选历史基线，`0.1.0-m4i` 保留为更早的修复前基线。早期 m4f Agent 验收只使用当时的包内 Skill 和工具完成 VPC＋子网路径，结果单列在发布候选报告中，不计入 m4l 的双输入验收。实测摘要见 [发布候选报告](reports/release-candidate.md)、[Linux 运行时验收](reports/linux-runtime-acceptance.md) 和包内 `reports/upstream-signatures.md`。
 

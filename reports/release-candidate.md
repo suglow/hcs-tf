@@ -1,6 +1,6 @@
 # HCS Terraform 历史候选 `0.1.0-m4l`
 
-当前候选为 `0.1.0-m4n`。归档摘要和五项审查意见的复验结果见 [m4n 回归](m4n-candidate-acceptance.md)。目标 Agent、独立 Linux 来宾和发布签收状态见 [M4 发布验收](m4-release-acceptance.md)。
+当前候选为 `0.1.0-m4n`。归档摘要和五项审查意见的复验结果见 [m4n 回归](m4n-candidate-acceptance.md)。目标 Agent、独立 Windows 与 Linux 来宾和发布签收状态见 [M4 发布验收](m4-release-acceptance.md)。
 
 后续 Windows 审查修复及原始输入建模验收记录见 [Windows 候选包 0.1.0-m4m](windows-candidate-acceptance.md)。
 
@@ -100,7 +100,7 @@ m4l 的 Windows 与 Linux 验收脚本从已保存的文本与 Mermaid 架构图
 
 `0.1.0-m4i` 保留为更早的修复前基线。三个历史归档各有 415 个条目和 414 个载荷文件，SBOM 中的 388 条 `license-file` 定位仍带 `m0-poc/` 源码树前缀，归档内解析数为 0。m4j 新增跨平台 Provider 锁和归档内 SBOM 校验后，总条目增至 416，载荷文件增至 415，m4l 因新增修复会话证据增至 417 和 416。
 
-## 尚待发布验收
+## m4l 验收时的待办
 
 - 在全新独立 Windows AMD64 主机离线解压并重复同一流程。
 - 在独立物理 Linux AMD64 主机或非 WSL 虚拟机中重复离线验收。
