@@ -13,6 +13,7 @@
 
 ## 使用与维护
 
+- 第一次使用时，从 [案例教程](tutorial.md) 开始，练习生成、离线验证、复用既有 VPC 和修复错误关联。
 - 本地命令、参数和测试入口见 [仓库 README](../README.md)。
 - Agent 在客户环境中的操作流程见 [SKILL.md](../skill/SKILL.md)。输入与输出契约见 [spec v1](../skill/references/spec-v1.md) 和 [修复协议](../skill/references/repair-protocol.md)。
 - 最终候选的归档 SHA256、环境、用例和运行 ID 见 [M4 验收报告](../reports/m4p-final-acceptance.md)。
