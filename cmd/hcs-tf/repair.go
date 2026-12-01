@@ -158,6 +158,13 @@ func repairInit(
 		return writeRepairFailure(out, "workspace", err, 2)
 	}
 	if err = os.Mkdir(output, 0700); err != nil {
+		if os.IsExist(err) {
+			saved, loadErr := loadRepairSession(output)
+			if loadErr == nil && len(saved.Rounds) == 0 && saved.Intent == intent &&
+				saved.ConfirmedSpecSHA256 == dataSHA256(specData) && saved.missingHandoff(output) {
+				return publishRepairResult(output, saved, out)
+			}
+		}
 		return writeRepairFailure(out, "workspace", err, 2)
 	}
 	confirmedDir := filepath.Join(output, "confirmed")
@@ -223,25 +230,7 @@ func finishRepairInit(output string, session repairSession, out io.Writer) int {
 	if err := persistRepairSession(output, session); err != nil {
 		return writeRepairFailure(out, "workspace", err, 2)
 	}
-	result := repairCommandResult{
-		SchemaVersion:      1,
-		Status:             session.Status,
-		HandoffReason:      session.HandoffReason,
-		Session:            output,
-		ConfirmedSpec:      session.ConfirmedSpec,
-		ConfirmedAssertion: session.ConfirmedAssertion,
-		Validation:         validation,
-	}
-	if code != 0 {
-		result.Stage = validation.Stage
-		result.Detail = validation.Detail
-		if err := writeRepairHandoff(output, session); err != nil {
-			return writeRepairFailure(out, "workspace", err, 2)
-		}
-		result.Handoff = filepath.Join(output, "handoff.json")
-	}
-	_ = json.NewEncoder(out).Encode(result)
-	return code
+	return publishRepairResult(output, session, out)
 }
 
 func repairRun(
@@ -258,6 +247,15 @@ func repairRun(
 		return writeRepairFailure(out, "workspace", err, 2)
 	}
 	if session.Status != repair.StatusReady && session.Status != repair.StatusNeedsRepair {
+		if len(session.Rounds) > 0 && session.missingHandoff(sessionPath) {
+			sum, err := fileSHA256(specPath)
+			if err != nil {
+				return writeRepairFailure(out, "spec", err, 2)
+			}
+			if sum == session.Rounds[len(session.Rounds)-1].SpecSHA256 {
+				return publishRepairResult(sessionPath, session, out)
+			}
+		}
 		return writeRepairFailure(out, "workspace", fmt.Errorf("repair session is %s and cannot accept another round", session.Status), 2)
 	}
 	if len(session.Rounds) >= 3 {
@@ -362,33 +360,47 @@ func repairRun(
 	if err = persistRepairSession(sessionPath, session); err != nil {
 		return writeRepairFailure(out, "workspace", err, 2)
 	}
-	if session.Status == repair.StatusPassed || session.Status == repair.StatusHandoff {
-		if err = writeRepairHandoff(sessionPath, session); err != nil {
-			return writeRepairFailure(out, "workspace", err, 2)
-		}
-	}
+	return publishRepairResult(sessionPath, session, out)
+}
 
+func (s repairSession) terminal() bool {
+	return s.Status == repair.StatusPassed || s.Status == repair.StatusHandoff
+}
+
+func (s repairSession) missingHandoff(dir string) bool {
+	_, err := os.Lstat(filepath.Join(dir, "handoff.json"))
+	return s.terminal() && os.IsNotExist(err)
+}
+
+// Publish only from the saved session so a retry can reproduce the original
+// result without validating again or consuming a round.
+func publishRepairResult(sessionPath string, session repairSession, out io.Writer) int {
 	result := repairCommandResult{
 		SchemaVersion:      1,
 		Status:             session.Status,
 		HandoffReason:      session.HandoffReason,
 		Session:            sessionPath,
-		Round:              number,
-		Project:            round.Project,
-		Spec:               storedSpec,
 		ConfirmedSpec:      session.ConfirmedSpec,
 		ConfirmedAssertion: session.ConfirmedAssertion,
-		Validation:         validation,
+		Validation:         session.ExpectedValidation,
 	}
-	if session.Status == repair.StatusPassed || session.Status == repair.StatusHandoff {
+	if len(session.Rounds) > 0 {
+		round := session.Rounds[len(session.Rounds)-1]
+		result.Round, result.Project, result.Spec = round.Number, round.Project, round.Spec
+		result.Validation = round.Validation
+	}
+	if session.terminal() {
+		if err := writeRepairHandoff(sessionPath, session); err != nil {
+			return writeRepairFailure(out, "workspace", err, 2)
+		}
 		result.Handoff = filepath.Join(sessionPath, "handoff.json")
 	}
-	if code != 0 {
-		result.Stage = validation.Stage
-		result.Detail = validation.Detail
+	if result.Validation.ExitCode != 0 {
+		result.Stage = result.Validation.Stage
+		result.Detail = result.Validation.Detail
 	}
 	_ = json.NewEncoder(out).Encode(result)
-	return code
+	return result.Validation.ExitCode
 }
 
 func reportRepairFailure(r *report, output, stage string, cause error, code int) int {

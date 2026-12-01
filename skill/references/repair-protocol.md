@@ -43,6 +43,8 @@ If a candidate cannot decode or generate, the round still records its spec, fail
 
 ## Decisions
 
+If writing `handoff.json` fails after the terminal session was saved, correct the output-directory problem and repeat the same command with the original input. The CLI restores the recorded handoff, exit code and round evidence without consuming another round. A failed confirmation can be recovered by repeating its original `repair init` command.
+
 | `status` | `handoff_reason` | Meaning |
 | --- | --- | --- |
 | `needs_repair` | omitted | A substantive change was attempted and another round is allowed. |
