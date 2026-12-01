@@ -31,17 +31,21 @@ hcs-tf repair run --session repair-session --spec candidate-r1.json --json
 Each run:
 
 1. verifies that the confirmed spec and assertion have not changed;
-2. creates a new `round-N/` directory;
+2. creates a new `round-N/` attempt directory;
 3. stores the exact candidate spec;
-4. generates a fresh `round-N/project`;
-5. copies `confirmed/mock.tftest.hcl` over the generated test;
-6. runs the complete validation pipeline;
+4. generates a fresh project inside the attempt directory;
+5. checks that the candidate contains the confirmed resource addresses and identifies any additions or omissions at the `spec` stage;
+6. copies `confirmed/mock.tftest.hcl` over the generated test and runs the complete validation pipeline for an accepted resource set;
 7. records the validation report, diagnostics, diagnostic fingerprint, semantic fingerprint, and meaningful-change result;
 8. writes `session.json`, plus `handoff.json` when the session becomes final.
 
 If a candidate cannot decode or generate, the round still records its spec, failure stage, and report. Submit a corrected candidate to the same session while `status=needs_repair`. When a package upgrade changes the generated confirmation, initialize a new session from the stored confirmed spec to adopt the new assertions.
 
+If the customer confirms a resource addition, removal or address change, initialize a new session from that updated confirmation. Keep the original session as evidence.
+
 ## Decisions
+
+If a run stops before saving `session.json`, correct the reported workspace problem and repeat `repair run`. Once the original process has exited, the next attempt uses the same round number in a fresh directory and preserves earlier files. Use the `project`, `spec` and report paths in the command result and session record. If the session is locked, wait for the running command to finish.
 
 If writing `handoff.json` fails after the terminal session was saved, correct the output-directory problem and repeat the same command with the original input. The CLI restores the recorded handoff, exit code and round evidence without consuming another round. A failed confirmation can be recovered by repeating its original `repair init` command.
 

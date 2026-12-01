@@ -246,6 +246,16 @@ func repairRun(
 	if err != nil {
 		return writeRepairFailure(out, "workspace", err, 2)
 	}
+	if _, err = os.Stat(filepath.Join(sessionPath, "session.json")); err != nil {
+		return writeRepairFailure(out, "workspace", err, 2)
+	}
+	// The OS releases the lock if this process stops between creating an
+	// attempt and saving its result. Never remove the shared lock file.
+	lock, err := lockRepairSession(filepath.Join(sessionPath, ".repair.lock"))
+	if err != nil {
+		return writeRepairFailure(out, "workspace", fmt.Errorf("lock repair session: %w", err), 2)
+	}
+	defer lock.Close()
 	session, err := loadRepairSession(sessionPath)
 	if err != nil {
 		return writeRepairFailure(out, "workspace", err, 2)
@@ -298,8 +308,14 @@ func repairRun(
 		session.Rounds[len(session.Rounds)-1].SemanticFingerprint != semanticFingerprint
 
 	number := len(session.Rounds) + 1
-	roundDir := filepath.Join(sessionPath, fmt.Sprintf("round-%d", number))
-	if err = os.Mkdir(roundDir, 0700); err != nil {
+	roundName := fmt.Sprintf("round-%d", number)
+	roundDir := filepath.Join(sessionPath, roundName)
+	if err = os.Mkdir(roundDir, 0700); os.IsExist(err) {
+		// The session has no record for this number, so an interrupted
+		// attempt owns the original directory. Preserve its evidence.
+		roundDir, err = os.MkdirTemp(sessionPath, roundName+"-retry-")
+	}
+	if err != nil {
 		return writeRepairFailure(out, "workspace", err, 2)
 	}
 	storedSpec := filepath.Join(roundDir, "spec.json")
