@@ -165,7 +165,7 @@ func removeDescriptions(value any) any {
 // DiagnosticFingerprint identifies whether two runs produced the same
 // actionable diagnostic. Source line movements are ignored because the
 // independently generated assertion file is copied into each fresh project.
-func DiagnosticFingerprint(stage string, diagnostics []json.RawMessage) string {
+func DiagnosticFingerprint(stage, detail string, diagnostics []json.RawMessage) string {
 	type diagnostic struct {
 		Severity string `json:"severity"`
 		Summary  string `json:"summary"`
@@ -185,7 +185,7 @@ func DiagnosticFingerprint(stage string, diagnostics []json.RawMessage) string {
 		items = append(items, item)
 	}
 	if len(items) == 0 {
-		items = append(items, diagnostic{Severity: "stage", Summary: stage})
+		items = append(items, diagnostic{Severity: "stage", Summary: stage, Detail: detail})
 	}
 	slices.SortFunc(items, func(a, b diagnostic) int {
 		return strings.Compare(

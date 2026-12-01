@@ -368,15 +368,15 @@ func collectValueAssertions(
 				collectionKind.name(),
 			)
 		}
-		if collectionKind != collectionNone {
+		if collectionKind != collectionNone || isScalarRelationship(resource.Type, path) {
 			return []assertion{{
 				resource:        resource,
 				path:            path,
 				kind:            assertionVariable,
 				variable:        name,
-				collection:      true,
+				collection:      collectionKind != collectionNone,
 				collectionKind:  collectionKind,
-				wholeCollection: true,
+				wholeCollection: collectionKind != collectionNone,
 			}}, nil
 		}
 		return nil, nil
@@ -512,7 +512,24 @@ func collectValueAssertions(
 		}
 		return assertions, nil
 	}
+	if value, ok := value.(string); ok && isScalarRelationship(resource.Type, path) {
+		return []assertion{{resource: resource, path: path, kind: assertionLiteral, literal: value}}, nil
+	}
 	return nil, nil
+}
+
+func isScalarRelationship(resourceType string, path []pathPart) bool {
+	field := path[len(path)-1].name
+	switch resourceType {
+	case "hcs_vpc_subnet":
+		return len(path) == 3 && field == "vpc_id"
+	case "hcs_networking_secgroup_rule":
+		return len(path) == 3 && (field == "security_group_id" || field == "remote_group_id")
+	case "hcs_ecs_compute_instance":
+		return len(path) == 4 && path[2].name == "network" && (field == "uuid" || field == "port")
+	default:
+		return false
+	}
 }
 
 func (s attributeSchema) stringCollectionKind() valueCollectionKind {

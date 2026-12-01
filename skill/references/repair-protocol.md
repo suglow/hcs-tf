@@ -18,7 +18,7 @@ Successful initialization:
 - records SHA256 values for the confirmed spec and assertion;
 - writes `session.json` with `status=ready`.
 
-If the confirmed specification itself fails, initialization returns a nonzero code and writes `status=handoff` with `handoff_reason=confirmed_expectation_failed`.
+If the confirmed specification fails to decode, generate, or pass mock validation, initialization stores the submitted bytes and the failure detail and returns 1 with `status=handoff` and `handoff_reason=confirmed_expectation_failed`. Use a new output directory to initialize with a corrected confirmation.
 
 ## Run a candidate round
 
@@ -39,6 +39,8 @@ Each run:
 7. records the validation report, diagnostics, diagnostic fingerprint, semantic fingerprint, and meaningful-change result;
 8. writes `session.json`, plus `handoff.json` when the session becomes final.
 
+If a candidate cannot decode or generate, the round still records its spec, failure stage, and report. Submit a corrected candidate to the same session while `status=needs_repair`. When a package upgrade changes the generated confirmation, initialize a new session from the stored confirmed spec to adopt the new assertions.
+
 ## Decisions
 
 | `status` | `handoff_reason` | Meaning |
@@ -50,9 +52,9 @@ Each run:
 | `handoff` | `runtime_failure` | Terraform or Provider execution failed and cannot be repaired as a Terraform project defect. |
 | `handoff` | `confirmed_expectation_failed` | The independently confirmed specification did not pass. |
 
-The semantic fingerprint ignores top-level display names, resource ordering, and descriptions. It includes resource identity and types, arguments, blocks, variables, and `$ref`/`$var` relationships. This prevents changing only documentation text from extending a repeated diagnostic to a third round.
+The semantic fingerprint ignores top-level display names, resource ordering, and descriptions. It includes resource identity and types, arguments, blocks, variables, and `$ref`/`$var` relationships. String sets use the Provider Schema to normalize member order and duplicates. Lists retain order and repeated values.
 
-The diagnostic fingerprint uses diagnostic severity, summary, detail, and resource address. Source locations are excluded so line movement in a regenerated test does not look like a different defect.
+The diagnostic fingerprint uses diagnostic severity, summary, detail, and resource address. When a stage provides no structured diagnostic, it uses the stage and its failure detail. Source locations are excluded so line movement in a regenerated test does not look like a different defect.
 
 ## Required handoff evidence
 

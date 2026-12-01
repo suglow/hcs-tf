@@ -136,32 +136,30 @@ func repairInit(
 	if err != nil {
 		return writeRepairFailure(out, "workspace", err, 2)
 	}
-	if _, err := os.Lstat(output); err == nil {
-		return writeRepairFailure(out, "workspace", fmt.Errorf("repair session already exists: %s", output), 2)
-	} else if !errors.Is(err, os.ErrNotExist) {
-		return writeRepairFailure(out, "workspace", err, 2)
-	}
-	if err = os.MkdirAll(output, 0700); err != nil {
-		return writeRepairFailure(out, "workspace", err, 2)
-	}
-
 	specData, err := os.ReadFile(expectedSpecPath)
 	if err != nil {
 		return writeRepairFailure(out, "spec", err, 2)
 	}
-	spec, err := generate.Decode(bytes.NewReader(specData))
-	if err != nil {
-		return writeRepairFailure(out, "spec", err, 1)
-	}
-	c, err := catalog.Load(root)
-	if err != nil {
-		return writeRepairFailure(out, "catalog", err, 2)
-	}
-	providerLock, err := readProviderLock(root)
-	if err != nil {
-		return writeRepairFailure(out, "catalog", err, 2)
+	spec, decodeErr := generate.Decode(bytes.NewReader(specData))
+	var c catalog.Catalog
+	var providerLock []byte
+	if decodeErr == nil {
+		c, err = catalog.Load(root)
+		if err != nil {
+			return writeRepairFailure(out, "catalog", err, 2)
+		}
+		providerLock, err = readProviderLock(root)
+		if err != nil {
+			return writeRepairFailure(out, "catalog", err, 2)
+		}
 	}
 
+	if err = os.MkdirAll(filepath.Dir(output), 0700); err != nil {
+		return writeRepairFailure(out, "workspace", err, 2)
+	}
+	if err = os.Mkdir(output, 0700); err != nil {
+		return writeRepairFailure(out, "workspace", err, 2)
+	}
 	confirmedDir := filepath.Join(output, "confirmed")
 	if err = os.MkdirAll(confirmedDir, 0700); err != nil {
 		return writeRepairFailure(out, "workspace", err, 2)
@@ -170,45 +168,23 @@ func repairInit(
 	if err = os.WriteFile(confirmedSpec, specData, 0600); err != nil {
 		return writeRepairFailure(out, "workspace", err, 2)
 	}
+	session := repairSession{
+		SchemaVersion:       1,
+		Intent:              intent,
+		ConfirmedSpec:       confirmedSpec,
+		ConfirmedSpecSHA256: dataSHA256(specData),
+		Status:              repair.StatusReady,
+		Rounds:              []repairRound{},
+	}
+	if decodeErr != nil {
+		session.ExpectedValidation = repair.Validation{ExitCode: 1, Stage: "spec", Status: "failed", Detail: decodeErr.Error()}
+		return finishRepairInit(output, session, out)
+	}
 	confirmedProject := filepath.Join(confirmedDir, "project")
-	generation, err := generate.Generate(c, spec, confirmedProject, providerLock)
+	session.ExpectedGeneration, err = generate.Generate(c, spec, confirmedProject, providerLock)
 	if err != nil {
-		validation := repair.Validation{
-			ExitCode: 1,
-			Stage:    "generate",
-			Status:   "failed",
-			Detail:   err.Error(),
-		}
-		session := repairSession{
-			SchemaVersion:       1,
-			Intent:              intent,
-			ConfirmedSpec:       confirmedSpec,
-			ConfirmedSpecSHA256: dataSHA256(specData),
-			ExpectedGeneration:  generation,
-			ExpectedValidation:  validation,
-			Status:              repair.StatusHandoff,
-			HandoffReason:       repair.ReasonExpectedSpecFailed,
-			Rounds:              []repairRound{},
-		}
-		if err = persistRepairSession(output, session); err != nil {
-			return writeRepairFailure(out, "workspace", err, 2)
-		}
-		if err = writeRepairHandoff(output, session); err != nil {
-			return writeRepairFailure(out, "workspace", err, 2)
-		}
-		result := repairCommandResult{
-			SchemaVersion: 1,
-			Status:        session.Status,
-			HandoffReason: session.HandoffReason,
-			Stage:         validation.Stage,
-			Detail:        validation.Detail,
-			Session:       output,
-			Handoff:       filepath.Join(output, "handoff.json"),
-			ConfirmedSpec: confirmedSpec,
-			Validation:    validation,
-		}
-		_ = json.NewEncoder(out).Encode(result)
-		return 1
+		session.ExpectedValidation = repair.Validation{ExitCode: 1, Stage: "generate", Status: "failed", Detail: err.Error()}
+		return finishRepairInit(output, session, out)
 	}
 	confirmedAssertion := filepath.Join(confirmedDir, "mock.tftest.hcl")
 	if err = copyFile(filepath.Join(confirmedProject, "mock.tftest.hcl"), confirmedAssertion); err != nil {
@@ -227,20 +203,16 @@ func repairInit(
 		&validationReport,
 		loadRuntime,
 	)
-	validation := validationSummary(&validationReport, code)
-	session := repairSession{
-		SchemaVersion:            1,
-		Intent:                   intent,
-		ConfirmedSpec:            confirmedSpec,
-		ConfirmedSpecSHA256:      dataSHA256(specData),
-		ConfirmedProject:         confirmedProject,
-		ConfirmedAssertion:       confirmedAssertion,
-		ConfirmedAssertionSHA256: confirmedAssertionHash,
-		ExpectedGeneration:       generation,
-		ExpectedValidation:       validation,
-		Status:                   repair.StatusReady,
-		Rounds:                   []repairRound{},
-	}
+	session.ConfirmedProject = confirmedProject
+	session.ConfirmedAssertion = confirmedAssertion
+	session.ConfirmedAssertionSHA256 = confirmedAssertionHash
+	session.ExpectedValidation = validationSummary(&validationReport, code)
+	return finishRepairInit(output, session, out)
+}
+
+func finishRepairInit(output string, session repairSession, out io.Writer) int {
+	validation := session.ExpectedValidation
+	code := validation.ExitCode
 	if code != 0 {
 		session.Status = repair.StatusHandoff
 		session.HandoffReason = repair.ReasonExpectedSpecFailed
@@ -248,7 +220,7 @@ func repairInit(
 			session.HandoffReason = repair.ReasonRuntimeFailure
 		}
 	}
-	if err = persistRepairSession(output, session); err != nil {
+	if err := persistRepairSession(output, session); err != nil {
 		return writeRepairFailure(out, "workspace", err, 2)
 	}
 	result := repairCommandResult{
@@ -256,19 +228,15 @@ func repairInit(
 		Status:             session.Status,
 		HandoffReason:      session.HandoffReason,
 		Session:            output,
-		ConfirmedSpec:      confirmedSpec,
-		ConfirmedAssertion: confirmedAssertion,
+		ConfirmedSpec:      session.ConfirmedSpec,
+		ConfirmedAssertion: session.ConfirmedAssertion,
 		Validation:         validation,
 	}
 	if code != 0 {
 		result.Stage = validation.Stage
 		result.Detail = validation.Detail
-		if err = writeRepairHandoff(output, session); err != nil {
-			result.Status = repair.StatusHandoff
-			result.HandoffReason = repair.ReasonRuntimeFailure
-			result.Detail = err.Error()
-			_ = json.NewEncoder(out).Encode(result)
-			return 2
+		if err := writeRepairHandoff(output, session); err != nil {
+			return writeRepairFailure(out, "workspace", err, 2)
 		}
 		result.Handoff = filepath.Join(output, "handoff.json")
 	}
@@ -295,21 +263,33 @@ func repairRun(
 	if len(session.Rounds) >= 3 {
 		return writeRepairFailure(out, "workspace", errors.New("repair session reached the maximum of 3 rounds"), 2)
 	}
-	if err = verifyRepairConfirmation(session); err != nil {
+	c, err := catalog.Load(root)
+	if err != nil {
+		return writeRepairFailure(out, "catalog", err, 2)
+	}
+	if err = verifyRepairConfirmation(c, session); err != nil {
 		return writeRepairFailure(out, "workspace", err, 2)
 	}
-
 	specData, err := os.ReadFile(specPath)
 	if err != nil {
 		return writeRepairFailure(out, "spec", err, 2)
 	}
-	spec, err := generate.Decode(bytes.NewReader(specData))
+	providerLock, err := readProviderLock(root)
 	if err != nil {
-		return writeRepairFailure(out, "spec", err, 1)
+		return writeRepairFailure(out, "catalog", err, 2)
 	}
-	semanticFingerprint, err := repair.SemanticFingerprint(spec)
-	if err != nil {
-		return writeRepairFailure(out, "spec", err, 1)
+	spec, decodeErr := generate.Decode(bytes.NewReader(specData))
+	specHash := dataSHA256(specData)
+	semanticFingerprint := specHash
+	if decodeErr == nil {
+		normalized, err := generate.NormalizeStringSets(c, spec)
+		if err != nil {
+			return writeRepairFailure(out, "catalog", err, 2)
+		}
+		semanticFingerprint, err = repair.SemanticFingerprint(normalized)
+		if err != nil {
+			return writeRepairFailure(out, "spec", err, 2)
+		}
 	}
 	meaningfulChange := len(session.Rounds) != 0 &&
 		session.Rounds[len(session.Rounds)-1].SemanticFingerprint != semanticFingerprint
@@ -324,47 +304,40 @@ func repairRun(
 		return writeRepairFailure(out, "workspace", err, 2)
 	}
 
-	c, err := catalog.Load(root)
-	if err != nil {
-		return writeRepairFailure(out, "catalog", err, 2)
-	}
-	providerLock, err := readProviderLock(root)
-	if err != nil {
-		return writeRepairFailure(out, "catalog", err, 2)
-	}
-	project := filepath.Join(roundDir, "project")
-	generation, err := generate.Generate(c, spec, project, providerLock)
-	if err != nil {
-		return writeRepairFailure(out, "generate", err, 1)
-	}
-	if err = copyFile(session.ConfirmedAssertion, filepath.Join(project, "mock.tftest.hcl")); err != nil {
-		return writeRepairFailure(out, "workspace", err, 2)
-	}
-
-	validationReport := report{SchemaVersion: 1, Status: "failed", Stage: "workspace"}
-	code := validateProjectWithRuntime(
-		root,
-		project,
-		filepath.Join(roundDir, "runs"),
-		&validationReport,
-		loadRuntime,
-	)
-	validation := validationSummary(&validationReport, code)
 	round := repairRound{
 		Number:                number,
 		Spec:                  storedSpec,
-		SpecSHA256:            dataSHA256(specData),
+		SpecSHA256:            specHash,
 		SemanticFingerprint:   semanticFingerprint,
 		MeaningfulChange:      meaningfulChange,
 		ConfirmedAssertionSHA: session.ConfirmedAssertionSHA256,
-		Project:               project,
-		Generation:            generation,
-		Report:                validationReport.Report,
-		RunID:                 validationReport.RunID,
-		Validation:            validation,
 	}
+	validationReport := report{SchemaVersion: 1, Status: "failed", Stage: "workspace"}
+	runs := filepath.Join(roundDir, "runs")
+	var code int
+	if decodeErr != nil {
+		code = reportRepairFailure(&validationReport, runs, "spec", decodeErr, 1)
+	} else {
+		project := filepath.Join(roundDir, "project")
+		round.Generation, err = generate.Generate(c, spec, project, providerLock)
+		switch {
+		case err != nil:
+			code = reportRepairFailure(&validationReport, runs, "generate", err, 1)
+		default:
+			round.Project = project
+			if err = copyFile(session.ConfirmedAssertion, filepath.Join(project, "mock.tftest.hcl")); err != nil {
+				code = reportRepairFailure(&validationReport, runs, "workspace", err, 2)
+			} else {
+				code = validateProjectWithRuntime(root, project, runs, &validationReport, loadRuntime)
+			}
+		}
+	}
+	round.Report = validationReport.Report
+	round.RunID = validationReport.RunID
+	validation := validationSummary(&validationReport, code)
+	round.Validation = validation
 	if code != 0 {
-		round.DiagnosticFingerprint = repair.DiagnosticFingerprint(validation.Stage, validation.Diagnostics)
+		round.DiagnosticFingerprint = repair.DiagnosticFingerprint(validation.Stage, validation.Detail, validation.Diagnostics)
 	}
 	history := make([]repair.Round, 0, len(session.Rounds))
 	for _, previous := range session.Rounds {
@@ -401,7 +374,7 @@ func repairRun(
 		HandoffReason:      session.HandoffReason,
 		Session:            sessionPath,
 		Round:              number,
-		Project:            project,
+		Project:            round.Project,
 		Spec:               storedSpec,
 		ConfirmedSpec:      session.ConfirmedSpec,
 		ConfirmedAssertion: session.ConfirmedAssertion,
@@ -418,6 +391,17 @@ func repairRun(
 	return code
 }
 
+func reportRepairFailure(r *report, output, stage string, cause error, code int) int {
+	if _, err := initializeValidationRun(output, r); err != nil {
+		return r.fail(errors.Join(cause, err), 2)
+	}
+	r.failStage(r.beginStage(stage), nil, nil, cause, code)
+	if err := persistValidationReport(r); err != nil {
+		return r.fail(errors.Join(cause, err), 2)
+	}
+	return code
+}
+
 func validationSummary(validationReport *report, code int) repair.Validation {
 	return repair.Validation{
 		ExitCode:    code,
@@ -430,12 +414,12 @@ func validationSummary(validationReport *report, code int) repair.Validation {
 	}
 }
 
-func verifyRepairConfirmation(session repairSession) error {
-	specHash, err := fileSHA256(session.ConfirmedSpec)
+func verifyRepairConfirmation(c catalog.Catalog, session repairSession) error {
+	specBytes, err := os.ReadFile(session.ConfirmedSpec)
 	if err != nil {
 		return fmt.Errorf("read confirmed specification: %w", err)
 	}
-	if specHash != session.ConfirmedSpecSHA256 {
+	if dataSHA256(specBytes) != session.ConfirmedSpecSHA256 {
 		return errors.New("confirmed specification changed during the repair session")
 	}
 	assertionHash, err := fileSHA256(session.ConfirmedAssertion)
@@ -444,6 +428,17 @@ func verifyRepairConfirmation(session repairSession) error {
 	}
 	if assertionHash != session.ConfirmedAssertionSHA256 {
 		return errors.New("confirmed assertion changed during the repair session")
+	}
+	spec, err := generate.Decode(bytes.NewReader(specBytes))
+	if err != nil {
+		return fmt.Errorf("decode confirmed specification: %w", err)
+	}
+	test, err := generate.AcceptanceTest(c, spec)
+	if err != nil {
+		return fmt.Errorf("render confirmed acceptance test: %w", err)
+	}
+	if dataSHA256(test) != assertionHash {
+		return errors.New("confirmed assertion differs from the current generator; use repair init with the confirmed spec and a new output directory")
 	}
 	return nil
 }
@@ -477,7 +472,16 @@ func writeJSONFile(path string, value any) error {
 		return err
 	}
 	data = append(data, '\n')
-	return os.WriteFile(path, data, 0600)
+	temp, err := os.CreateTemp(filepath.Dir(path), ".repair-*.json")
+	if err != nil {
+		return err
+	}
+	defer os.Remove(temp.Name())
+	_, writeErr := temp.Write(data)
+	if err := errors.Join(writeErr, temp.Close()); err != nil {
+		return err
+	}
+	return os.Rename(temp.Name(), path)
 }
 
 func copyFile(source, destination string) error {

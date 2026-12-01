@@ -109,7 +109,7 @@ func TestDiagnosticFingerprintIgnoresSourceLocations(t *testing.T) {
 	second := []json.RawMessage{
 		json.RawMessage(`{"severity":"error","summary":"Test assertion failed","detail":"security_group_ids must contain the confirmed member","address":"hcs_ecs_compute_instance.app","range":{"filename":"mock.tftest.hcl","start":{"line":82}}}`),
 	}
-	if DiagnosticFingerprint("test", first) != DiagnosticFingerprint("test", second) {
+	if DiagnosticFingerprint("test", "", first) != DiagnosticFingerprint("test", "", second) {
 		t.Fatal("source line movement changed the diagnostic fingerprint")
 	}
 }
@@ -121,7 +121,7 @@ func TestDiagnosticFingerprintTracksMeaning(t *testing.T) {
 	second := []json.RawMessage{
 		json.RawMessage(`{"severity":"error","summary":"Test assertion failed","detail":"expected the web member","address":"hcs_ecs_compute_instance.app"}`),
 	}
-	if DiagnosticFingerprint("test", first) == DiagnosticFingerprint("test", second) {
+	if DiagnosticFingerprint("test", "", first) == DiagnosticFingerprint("test", "", second) {
 		t.Fatal("different diagnostics received the same fingerprint")
 	}
 }

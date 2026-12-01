@@ -150,6 +150,20 @@ func TestSetCollectionCollapsesDuplicateMembers(t *testing.T) {
 	}
 }
 
+func TestDNSListPreservesRepeatedValues(t *testing.T) {
+	root := os.Getenv("HCS_TF_TEST_PACKAGE")
+	if root == "" {
+		t.Skip("set HCS_TF_TEST_PACKAGE to run Terraform")
+	}
+	output := generateCollectionProject(t, root, func(spec map[string]any) {
+		subnet := spec["resources"].([]any)[1].(map[string]any)
+		subnet["arguments"].(map[string]any)["dns_list"] = []any{"10.50.0.1", "10.50.0.1"}
+	})
+	if code, result := validateCollectionProject(t, root, output); code != 0 {
+		t.Fatalf("unchanged project with duplicate DNS addresses exited %d: %s", code, result)
+	}
+}
+
 func TestTemplateLookingCollectionLiteralIsEvaluatedAsText(t *testing.T) {
 	root := os.Getenv("HCS_TF_TEST_PACKAGE")
 	if root == "" {

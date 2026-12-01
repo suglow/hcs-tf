@@ -67,11 +67,10 @@ func Generate(c catalog.Catalog, spec Spec, output string, providerLock []byte) 
 	if err != nil {
 		return report, err
 	}
-	renderedTest, err := renderTest(resolved)
+	test, err := renderTestFile(resolved)
 	if err != nil {
 		return Report{}, err
 	}
-	test := hclwrite.Format([]byte(renderedTest))
 	report = Report{
 		SchemaVersion:  SchemaVersion,
 		Name:           resolved.Name,
@@ -105,6 +104,23 @@ func Generate(c catalog.Catalog, spec Spec, output string, providerLock []byte) 
 		return Report{}, err
 	}
 	return report, nil
+}
+
+// AcceptanceTest renders the same test that Generate would write for a spec.
+func AcceptanceTest(c catalog.Catalog, spec Spec) ([]byte, error) {
+	resolved, err := resolve(spec, c)
+	if err != nil {
+		return nil, err
+	}
+	return renderTestFile(resolved)
+}
+
+func renderTestFile(spec resolvedSpec) ([]byte, error) {
+	rendered, err := renderTest(spec)
+	if err != nil {
+		return nil, err
+	}
+	return hclwrite.Format([]byte(rendered)), nil
 }
 
 func renderMain(spec resolvedSpec) ([]byte, error) {
@@ -288,13 +304,15 @@ func renderTest(spec resolvedSpec) (string, error) {
 					wholeCollection = true
 					wholeVariable = current.variable
 				} else if current.kind != assertionCountOnly {
-					value, err := renderCollectionMember(current)
+					value, err := renderAssertionValue(current)
 					if err != nil {
 						return "", err
 					}
-					if !seen[value] {
+					if assertion.collectionKind != collectionSet || !seen[value] {
 						expected = append(expected, value)
-						seen[value] = true
+						if assertion.collectionKind == collectionSet {
+							seen[value] = true
+						}
 					}
 				}
 				index++
@@ -314,9 +332,16 @@ func renderTest(spec resolvedSpec) (string, error) {
 			continue
 		}
 		if !assertion.collection {
+			expected, err := renderAssertionValue(assertion)
+			if err != nil {
+				return "", err
+			}
+			message := fmt.Sprintf("%s must match the requested binding.", expression)
+			if assertion.kind == assertionReference {
+				message = fmt.Sprintf("%s must reference %s.%s.", expression, assertion.reference.resource, assertion.reference.attribute)
+			}
 			fmt.Fprintf(&out, "\n  assert {\n    condition     = %s == %s\n    error_message = %s\n  }\n",
-				expression, hclStringLiteral(mockID(assertion.reference.resource)),
-				hclStringLiteral(fmt.Sprintf("%s must reference %s.%s.", expression, assertion.reference.resource, assertion.reference.attribute)))
+				expression, expected, hclStringLiteral(message))
 			index++
 			continue
 		}
@@ -327,7 +352,7 @@ func renderTest(spec resolvedSpec) (string, error) {
 			spec.assertions[index].collection &&
 			renderPath(spec.assertions[index].path) == expression {
 			if spec.assertions[index].kind != assertionCountOnly {
-				value, err := renderCollectionMember(spec.assertions[index])
+				value, err := renderAssertionValue(spec.assertions[index])
 				if err != nil {
 					return "", err
 				}
@@ -347,7 +372,7 @@ func renderTest(spec resolvedSpec) (string, error) {
 	return out.String(), nil
 }
 
-func renderCollectionMember(assertion assertion) (string, error) {
+func renderAssertionValue(assertion assertion) (string, error) {
 	switch assertion.kind {
 	case assertionReference:
 		return hclStringLiteral(mockID(assertion.reference.resource)), nil
