@@ -1,4 +1,6 @@
-# HCS Terraform 发布候选 `0.1.0-m4l`
+# HCS Terraform 历史候选 `0.1.0-m4l`
+
+当前候选为 `0.1.0-m4n`。归档摘要、五项审查意见的复验结果和发行待办见 [m4n 双平台验收记录](m4n-candidate-acceptance.md)。
 
 后续 Windows 审查修复及原始输入建模验收记录见 [Windows 候选包 0.1.0-m4m](windows-candidate-acceptance.md)。
 

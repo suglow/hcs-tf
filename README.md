@@ -115,13 +115,13 @@ go vet ./...
 开发机在项目根目录执行：
 
 ```powershell
-./build/release.ps1 -Version 0.1.0-m4l -OutputDirectory ./dist/releases
+./build/release.ps1 -Version 0.1.0-m4n -OutputDirectory ./dist/releases-m4n
 ```
 
 脚本交叉编译两个平台的 `hcs-tf`，再调用 `hcs-release` 分别生成 ZIP 和 SHA256 sidecar。故障诊断时也可在 Windows 开发机显式交叉构建，并让发布工具按宿主平台运行：
 
 ```powershell
-$releaseVersion = '0.1.0-m4l'
+$releaseVersion = '0.1.0-m4n'
 $env:GOOS = 'windows'
 $env:GOARCH = 'amd64'
 go build -ldflags "-X main.Version=$releaseVersion" -o ./dist/windows_amd64/hcs-tf.exe ./cmd/hcs-tf
@@ -135,7 +135,9 @@ go build -o ./dist/hcs-release.exe ./cmd/hcs-release
 
 发布工具会检查 CLI 是目标平台的 AMD64 格式，错配时不会生成归档。每个包只在 `bin/<platform>/` 中放当前平台的 CLI，在 `bundle/bin/<platform>/` 和 Provider 镜像中放当前平台的固定运行时，并包含 `SKILL.md`、spec 参考、示例、198/80 项目录、HCS Provider 2.4.29 源码归档、上游许可证、来源清单、兼容性及许可证报告。`manifests/upstream/` 还携带 Terraform 与 Provider 的官方 SHA256 清单、分离签名、公钥和验签报告。Linux 同时生成 ZIP 和系统 `tar` 可直接解开的 `.tar.gz`，Windows 生成 ZIP。`release.json` 记录包内逐文件 SHA256。归档使用固定时间戳和排序后的条目，同一输入可重复生成相同字节。
 
-Windows 审查修复候选 `0.1.0-m4m` 的实测记录见 [Windows 候选包验收](reports/windows-candidate-acceptance.md)。
+当前候选 `0.1.0-m4n` 修复了确认值误判、交接恢复、重复诊断和输出目录错误分类，并补充了安全组规则的字段互斥说明。[Windows 与 WSL 候选包验收](reports/m4n-candidate-acceptance.md)
+
+上一候选 `0.1.0-m4m` 的文本与架构图建模记录见 [Windows 候选包验收](reports/windows-candidate-acceptance.md)。
 
 2026-11-30 的双平台候选 `0.1.0-m4l` 由该脚本从提交 `ba88085` 生成，包含独立确认 spec、重复诊断早停、三轮上限、不可变断言、每轮 validation report 路径与 `run_id` 持久化，以及确认 spec 无法生成时的正式 handoff。三个归档各有 417 个条目，`release.json` 分别记录 416 个载荷文件。包内 SPDX 2.3 SBOM 覆盖 312 个软件包、332 条依赖关系和 388 个许可证或声明文件，388 条 `license-file` 引用均在各自归档内唯一解析。跨平台 Provider 锁包含 Windows 与 Linux 两个 `h1` 校验值。两次独立构建的三个归档逐字节一致。
 
