@@ -1,6 +1,8 @@
 # HCS Terraform 历史候选 `0.1.0-m4l`
 
-当前候选为 `0.1.0-m4p`，原创项目采用 MIT，按独立免费离线包交付。[当前候选验收及归档摘要](m4p-final-acceptance.md) · [许可复核](m4-distribution-license-review.md)
+已完成 M4 验收的候选为 `0.1.0-m4p`，原创项目采用 MIT，按独立免费离线包交付。[m4p 验收及归档摘要](m4p-final-acceptance.md) · [许可复核](m4-distribution-license-review.md)
+
+后续 `0.1.0-m4q` 已完成 Terraform 0.12.31 部署脚本专项验证。[兼容性验证及归档摘要](terraform-012-compatibility.md)
 
 后续 Windows 审查修复及原始输入建模验收记录见 [Windows 候选包 0.1.0-m4m](windows-candidate-acceptance.md)。
 
