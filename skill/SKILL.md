@@ -6,7 +6,7 @@ compatibility: Windows AMD64 or Linux AMD64. Requires local file access, native 
 
 # HCS Terraform
 
-Use the package's native `hcs-tf` executable for every deterministic operation. This workflow ends with a mock plan and a human-review package. Real deployment requires separate authorization.
+Use the package's native `hcs-tf` for catalog lookup, generation and validation of the flat model, and bounded repair. Deliver a modular deployment project for human review. Real deployment requires separate authorization.
 
 ## Establish the package
 
@@ -26,6 +26,8 @@ Use `catalog show <type> --json` before relying on a resource name or field. Rec
 
 Use `$var` for images, flavors, availability zones, and other tenant-specific values the customer has not fixed. Use `$ref` only for an intended resource-ID relationship. Read [the spec v1 reference](references/spec-v1.md) when constructing or repairing a spec.
 
+For a Terraform delivery, read the required [Terraform output standard](references/terraform-output-standard.md) before designing the project. Confirm which resources to create or reuse, which values belong in deployment inputs, and any customer-specific Terraform or Provider installation requirements.
+
 Ask a concise question when a resource relationship or required tenant input cannot be derived. Continue with independent catalog inspection while waiting.
 
 ## Generate and validate
@@ -41,7 +43,7 @@ Generation exit code 1 identifies an invalid spec. Validation exit code 1 identi
 
 Keep the JSON stdout, `generation-report.json`, validation report, and stage outputs.
 
-Deliver `main.tf` for Terraform 0.12.31 and HCS Provider 2.4.29. Use the packaged validator for the mock test and lock file. It adapts the Terraform and Provider declaration in a temporary copy for its bundled Terraform 1.17.1. For deployment, the customer provisions their approved Terraform 0.12.31 and initializes with the platform HCS Provider binary from the package ZIP using `terraform init -plugin-dir=<directory>`.
+Use the flat project for the mock test and its evidence. The validator adapts its Terraform and Provider declaration in a temporary copy for bundled Terraform 1.17.1. Build the separate modular deployment project from the confirmed model and preserve the resource set, values, and relationships. Use Terraform 0.12.31 and HCS Provider 2.4.29 unless the customer confirms another target. Report checks for each project separately.
 
 ## Repair within the agreed bound
 
@@ -67,18 +69,21 @@ Allow at most three rounds. Stop and hand off when:
 - `status` becomes `handoff` with `handoff_reason=round_limit_reached` after the third round;
 - the intended relationship is unknown or a runtime failure prevents complete validation.
 
-A repaired project is complete only when `status=passed`, the full validation passed, and the test count is expected equals passed. Preserve every round's spec, generation result, validation diagnostics, report path, diagnostic fingerprint, and meaningful-change decision. See [the repair protocol](references/repair-protocol.md) for the file contract and reason codes.
+Flat-project repair is complete only when `status=passed`, the full validation passed, and the test count is expected equals passed. Preserve every round's spec, generation result, validation diagnostics, report path, diagnostic fingerprint, and meaningful-change decision. See [the repair protocol](references/repair-protocol.md) for the file contract and reason codes.
 
 ## Deliver
 
+Deliver the modular project with the root files, local modules, and input example specified by the [Terraform output standard](references/terraform-output-standard.md). Keep the flat verification project and its evidence separately accessible. Check required inputs, stable keys, and module connections before handoff.
+
 Return a compact handoff containing:
 
-- status and project path
+- status, modular deployment project path, and flat verification project path
 - exact `hcs-tf`, Terraform, Provider, host OS, and architecture
 - commands and exit codes
 - confirmed intent, confirmed specification and assertion SHA256 values
 - each repair diagnosis, semantic fingerprint, meaningful-change result, and spec change
 - validation report path, expected/passing test counts, and remaining diagnostics
+- deployment-project formatting, initialization, and static validation results or pending checks
 - supplied, derived, and unresolved inputs or relationships
 - mock-plan scope and the assets requiring review before real deployment
 
