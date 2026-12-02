@@ -1,6 +1,7 @@
 ---
 name: hcs-terraform
 description: Use when an agent must turn HCS requirements or a v1 specification into Terraform and verify it offline with the self-contained HCS Provider 2.4.29 Skill package, especially when no Terraform, Provider, Go, Python, Docker, or HCS credentials are installed.
+compatibility: Windows AMD64 or Linux AMD64. Requires local file access, native command execution, a writable project directory, and loopback access for offline verification.
 ---
 
 # HCS Terraform
@@ -9,7 +10,7 @@ Use the package's native `hcs-tf` executable for every deterministic operation. 
 
 ## Establish the package
 
-1. Select `bin/<os>_<arch>/hcs-tf`, adding `.exe` on Windows. The executable resolves the package root two levels above this directory.
+1. Use the directory containing this `SKILL.md` as the skill root. Select the binary for the environment that actually runs commands. Use `bin/windows_amd64/hcs-tf.exe` on Windows or `bin/linux_amd64/hcs-tf` on Linux and WSL. Invoke it by its absolute path in all commands below. Resolve `references/` and `examples/` from the same skill root.
 2. Run `version --json` and `doctor --json`. Continue only when both exit codes are 0. Record the reported CLI version and platform. If the executable, runtime, or integrity check is missing, stop and report the precise path or component.
 3. Use `--bundle <package-root>` only when deliberately running a development build outside the package, such as `dist/windows_amd64/hcs-tf.exe`. An explicit value always overrides executable-based discovery.
 

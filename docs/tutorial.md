@@ -4,7 +4,7 @@
 
 ## 开始前
 
-先获取仓库的 `main` 分支。按 [README 安装 Skill](../README.md#安装到-codex)，或把仓库内 `skill/SKILL.md` 的绝对路径告诉能够读取文件并执行本地命令的 Agent。让 Agent 把工程和报告保存到 Skill 目录之外。
+先获取仓库的 `main` 分支。按 [README 中对应 Agent 的命令安装 Skill](../README.md#安装-skill)，或把仓库内 `skill/SKILL.md` 的绝对路径告诉能够读取文件并执行本地命令的 Agent。让 Agent 把工程和报告保存到 Skill 目录之外。
 
 客户机可直接使用仓库内的工具完成离线练习。练习不需要 HCS 凭证，需要允许 Terraform 与内置 Provider 通过本机回环通信。
 

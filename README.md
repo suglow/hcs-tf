@@ -6,38 +6,69 @@
 - **生成脚本**　根据内置 HCS Provider 2.4.29 的字段目录生成 `main.tf`。部署脚本面向 Terraform 0.12.31。
 - **离线验证与修复**　用包内工具模拟检查资源配置和连线。按客户已确认的要求修正错连或多出的资源，并保留验证报告。
 
-## 安装到 Codex
+## 选择 Agent
 
-获取本仓库的 `main` 分支后，在仓库根目录运行对应平台的命令。Git 中的 `skill/` 已包含 Windows 和 Linux 的预编译 `hcs-tf`、验证用的 Terraform 1.17.1、HCS Provider 2.4.29 和示例。复制整个目录即可安装，离线验证无需另外安装 Terraform、Provider、Go、Python 或 Docker。
+这套 Skill 使用通用的 `SKILL.md` 格式。Agent 需要能读取整个 Skill 目录、在 Windows 或 Linux AMD64 上执行本地命令，并能在项目中写入生成文件。离线验证还需要允许本机回环通信。[Agent Skills 规范](https://agentskills.io/specification)
 
-首次安装使用以下命令。若已经安装同名 Skill，先把旧目录移到 `.agents/skills` 之外留存，再安装新版本。[Codex 本地 Skill 安装位置](https://learn.chatgpt.com/docs/build-skills#where-codex-loads-local-skills)
+| Agent | 安装目录 | 在会话中调用 |
+| --- | --- | --- |
+| Codex | 共享目录 `~/.agents/skills` | `$hcs-terraform` 或从 Skill 列表选用。[Codex 文档](https://learn.chatgpt.com/docs/build-skills#where-codex-loads-local-skills) |
+| Pi | 同一共享目录 | `/skill:hcs-terraform`。[Pi 文档](https://docs.pi.dev/latest/skills) |
+| OpenCode | 同一共享目录 | `@hcs-terraform`，或请 Agent 加载 Skill ID `hcs-terraform`。[OpenCode 文档](https://opencode.ai/docs/skills/) |
+| DeepSeek Harness（`dsh`） | 同一共享目录。自定义 `DSH_AGENTS_HOME` 时用其下的 `skills/` | 在 `/` 菜单选择 `hcs-terraform`，或输入 `/hcs-terraform`。自定义配置需启用本地 Skill 加载和命令执行。[发现目录](https://github.com/deepseek-ai/deepseek-harness/blob/master/docs/subsystems/skills.md) · [调用方式](https://github.com/deepseek-ai/deepseek-harness/blob/master/packages/client/ui-skill/README.md) |
+| Hermes Agent | Hermes 的用户或 profile 下的 `skills/`，也可配置读取共享目录 | `/hcs-terraform`。[Hermes 文档](https://hermes-agent.nousresearch.com/docs/user-guide/features/skills) |
+
+## 安装 Skill
+
+用 Git 检出本仓库的 `main` 分支，在仓库根目录运行对应平台的命令。复制整个 `skill/`，并保留安装目录名 `hcs-terraform`。目录里已带两端预编译的 `hcs-tf`、验证用的 Terraform 1.17.1、HCS Provider 2.4.29 和示例。
+
+以下命令默认安装到共享目录。首次安装时直接运行。更新时先把旧的 `hcs-terraform` 目录移到 Agent 不扫描的位置，再运行安装命令。
 
 ### Windows AMD64 · PowerShell
 
 ```powershell
-$skillDir = Join-Path $HOME '.agents/skills/hcs-terraform'
+$skillsRoot = if ($env:HCS_SKILLS_DIR) { $env:HCS_SKILLS_DIR } else { Join-Path $HOME '.agents/skills' }
+$skillDir = Join-Path $skillsRoot 'hcs-terraform'
 if (Test-Path -LiteralPath $skillDir) { throw "Skill directory already exists: $skillDir" }
-New-Item -ItemType Directory -Force -Path (Split-Path -Parent $skillDir) | Out-Null
-Copy-Item -LiteralPath './skill' -Destination $skillDir -Recurse
+New-Item -ItemType Directory -Force -Path $skillsRoot -ErrorAction Stop | Out-Null
+Copy-Item -LiteralPath './skill' -Destination $skillDir -Recurse -ErrorAction Stop
 & (Join-Path $skillDir 'bin/windows_amd64/hcs-tf.exe') doctor --json
 ```
 
 ### Linux AMD64 · Shell
 
 ```sh
-skill_dir="$HOME/.agents/skills/hcs-terraform"
-mkdir -p "$HOME/.agents/skills" &&
+skills_root="${HCS_SKILLS_DIR:-$HOME/.agents/skills}"
+skill_dir="$skills_root/hcs-terraform"
+mkdir -p "$skills_root" &&
   test ! -e "$skill_dir" &&
   test ! -L "$skill_dir" &&
   cp -R ./skill "$skill_dir" &&
   "$skill_dir/bin/linux_amd64/hcs-tf" doctor --json
 ```
 
-自检输出 `"status":"passed"` 后即可使用。离线验证需要允许本机回环通信，不需要 HCS 凭证。若 Codex 中尚未出现该 Skill，重启后再选用。
+自检输出 `"status":"passed"` 后，在对应 Agent 中开一个新会话使用。安装和离线验证无需另外安装 Terraform、Provider、Go、Python 或 Docker，也无需 HCS 凭证。如果 Agent 跑在 WSL 或远程工作区，请在实际执行命令的环境安装，并选择该环境的系统版本。
+
+### Hermes 或自定义目录
+
+只为 Hermes 安装时，在运行上面的安装命令前先指定目标。在默认 Windows 或 Linux 环境中对应如下。
+
+```powershell
+$hermesRoot = if ($env:HERMES_HOME) { $env:HERMES_HOME } else { Join-Path $env:LOCALAPPDATA 'hermes' }
+$env:HCS_SKILLS_DIR = Join-Path $hermesRoot 'skills'
+```
+
+```sh
+export HCS_SKILLS_DIR="${HERMES_HOME:-$HOME/.hermes}/skills"
+```
+
+使用 Hermes 命名 profile 时，将 `HCS_SKILLS_DIR` 指向该 profile 实际的 `skills/` 目录。已经安装到共享目录的用户，也可在对应 Hermes 配置的 `skills.external_dirs` 列表加入 `~/.agents/skills`，共用同一副本。[Hermes 默认数据目录](https://hermes-agent.nousresearch.com/docs/reference/package-management) · [外部 Skill 目录](https://hermes-agent.nousresearch.com/docs/user-guide/features/skills#external-skill-directories)
+
+只为某个项目安装时，也可将 `HCS_SKILLS_DIR` 设为该项目的 `.agents/skills` 绝对路径，然后从该项目启动 Agent。其他支持 Agent Skills 的工具，可将同一个目录复制到它自己的 Skill 搜索路径。支持文件读取和终端执行、但没有自动发现功能的工具，可以在会话中指定已安装 `SKILL.md` 的绝对路径。
 
 ## 第一次使用
 
-在 Codex 中选用 `$hcs-terraform`，然后输入下面的示例。
+按上表加载 `hcs-terraform`，然后输入下面的示例。
 
 > 使用 HCS Terraform Skill。只在已经存在的生产 VPC 中新建一个应用子网，VPC ID 由我提供。先列出要创建和复用的资源，以及待确认的参数。确认后生成 `main.tf`、执行离线验证，并给我脚本和报告的路径。
 
