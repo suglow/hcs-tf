@@ -1,6 +1,6 @@
 # HCS Terraform Skill 使用教程
 
-这份教程使用 `0.1.0-m4q` 候选包，适合初次使用 HCS Terraform Skill 的客户和工程师。四个案例依次练习从需求生成网络工程、从架构图建模、在既有 VPC 中新建子网，以及修复连错 VPC 的工程。可以把各案例的需求交给 Agent，也可以在终端复现已有样例。
+这份教程使用 `0.1.0-m4r` 候选包，适合初次使用 HCS Terraform Skill 的客户和工程师。四个案例依次练习从需求生成网络工程、从架构图建模、在既有 VPC 中新建子网，以及修复连错 VPC 的工程。可以把各案例的需求交给 Agent，也可以在终端复现已有样例。
 
 ## 开始前
 
@@ -17,7 +17,7 @@ $lesson = Join-Path (Get-Location).Path ("hcs-lesson-" + [guid]::NewGuid().ToStr
 $pkg = Join-Path $lesson 'package'
 $work = Join-Path $lesson 'work'
 New-Item -ItemType Directory -Path $work -Force | Out-Null
-Expand-Archive -LiteralPath './hcs-terraform_0.1.0-m4q_windows_amd64.zip' -DestinationPath $pkg
+Expand-Archive -LiteralPath './hcs-terraform_0.1.0-m4r_windows_amd64.zip' -DestinationPath $pkg
 Set-Alias -Name hcs-tf -Value (Join-Path $pkg 'bin/windows_amd64/hcs-tf.exe')
 Set-Location $work
 ```
@@ -28,7 +28,7 @@ Set-Location $work
 lesson="$(mktemp -d "$PWD/hcs-lesson.XXXXXX")"
 pkg="$lesson/package"
 mkdir -p "$pkg" "$lesson/work"
-tar -xzf ./hcs-terraform_0.1.0-m4q_linux_amd64.tar.gz -C "$pkg"
+tar -xzf ./hcs-terraform_0.1.0-m4r_linux_amd64.tar.gz -C "$pkg"
 export PATH="$pkg/bin/linux_amd64:$PATH"
 cd "$lesson/work"
 ```

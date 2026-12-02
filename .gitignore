@@ -1,6 +1,13 @@
 /.dev/
 /dist/
 /runs/
+/skill/bin/
+/skill/bundle/
+/skill/manifests/
+/skill/examples/
+/skill/reports/
+/skill/LICENSE
+/skill/THIRD_PARTY.md
 /hcs-terraform-m0-poc.zip
 /m0-poc/bundle/bin/
 /m0-poc/bundle/provider-mirror/

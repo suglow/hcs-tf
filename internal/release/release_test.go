@@ -710,7 +710,7 @@ func TestReleaseAcceptanceDocumentsRecordFinalCandidateEvidence(t *testing.T) {
 		required []string
 	}{
 		{
-			path: "README.md",
+			path: "docs/development.md",
 			required: []string{
 				"0.1.0-m4l",
 				"ba88085",

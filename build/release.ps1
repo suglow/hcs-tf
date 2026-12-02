@@ -51,3 +51,30 @@ foreach ($platform in @('windows_amd64', 'linux_amd64')) {
         throw "Failed to package $platform"
     }
 }
+
+$skillRoot = Join-Path $workspace 'skill'
+$assets = Join-Path $workspace 'm0-poc'
+foreach ($entry in @(
+    @{ Source = (Join-Path $assets 'bundle'); Target = 'bundle' }
+    @{ Source = (Join-Path $assets 'manifests'); Target = 'manifests' }
+    @{ Source = (Join-Path $workspace 'examples'); Target = 'examples' }
+)) {
+    $target = Join-Path $skillRoot $entry.Target
+    $null = New-Item -ItemType Directory -Force -Path $target
+    Get-ChildItem -LiteralPath $entry.Source -Force |
+        Copy-Item -Destination $target -Recurse -Force
+}
+foreach ($platform in @('windows_amd64', 'linux_amd64')) {
+    $target = Join-Path $skillRoot "bin/$platform"
+    $null = New-Item -ItemType Directory -Force -Path $target
+    $name = if ($platform -eq 'windows_amd64') { 'hcs-tf.exe' } else { 'hcs-tf' }
+    Copy-Item -LiteralPath (Join-Path $workspace "dist/$platform/$name") -Destination $target -Force
+}
+foreach ($name in @('LICENSE', 'THIRD_PARTY.md')) {
+    Copy-Item -LiteralPath (Join-Path $workspace $name) -Destination $skillRoot -Force
+}
+$reports = Join-Path $skillRoot 'reports'
+$null = New-Item -ItemType Directory -Force -Path $reports
+foreach ($name in @('license-report.md', 'compatibility-report.md', 'upstream-signatures.md')) {
+    Copy-Item -LiteralPath (Join-Path $assets "reports/$name") -Destination $reports -Force
+}
