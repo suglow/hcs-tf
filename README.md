@@ -8,7 +8,7 @@
 
 ## 安装到 Codex
 
-从发布方获取 `0.1.0-m4r` 的平台归档。在归档所在目录运行以下命令。归档已包含预编译的 `hcs-tf`、验证用的 Terraform 1.17.1、HCS Provider 2.4.29、示例和 Skill 指令。安装和离线验证无需额外安装 Terraform、Provider、Go、Python 或 Docker。
+获取本仓库的 `main` 分支后，在仓库根目录运行对应平台的命令。Git 中的 `skill/` 已包含 Windows 和 Linux 的预编译 `hcs-tf`、验证用的 Terraform 1.17.1、HCS Provider 2.4.29 和示例。复制整个目录即可安装，离线验证无需另外安装 Terraform、Provider、Go、Python 或 Docker。
 
 首次安装使用以下命令。若已经安装同名 Skill，先把旧目录移到 `.agents/skills` 之外留存，再安装新版本。[Codex 本地 Skill 安装位置](https://learn.chatgpt.com/docs/build-skills#where-codex-loads-local-skills)
 
@@ -17,7 +17,8 @@
 ```powershell
 $skillDir = Join-Path $HOME '.agents/skills/hcs-terraform'
 if (Test-Path -LiteralPath $skillDir) { throw "Skill directory already exists: $skillDir" }
-Expand-Archive -LiteralPath './hcs-terraform_0.1.0-m4r_windows_amd64.zip' -DestinationPath $skillDir
+New-Item -ItemType Directory -Force -Path (Split-Path -Parent $skillDir) | Out-Null
+Copy-Item -LiteralPath './skill' -Destination $skillDir -Recurse
 & (Join-Path $skillDir 'bin/windows_amd64/hcs-tf.exe') doctor --json
 ```
 
@@ -26,8 +27,9 @@ Expand-Archive -LiteralPath './hcs-terraform_0.1.0-m4r_windows_amd64.zip' -Desti
 ```sh
 skill_dir="$HOME/.agents/skills/hcs-terraform"
 mkdir -p "$HOME/.agents/skills" &&
-  mkdir "$skill_dir" &&
-  tar -xzf ./hcs-terraform_0.1.0-m4r_linux_amd64.tar.gz -C "$skill_dir" &&
+  test ! -e "$skill_dir" &&
+  test ! -L "$skill_dir" &&
+  cp -R ./skill "$skill_dir" &&
   "$skill_dir/bin/linux_amd64/hcs-tf" doctor --json
 ```
 
@@ -43,4 +45,4 @@ Skill 交付脚本、测试和报告，实际部署由部署人员在目标 HCS 
 
 ## 开发与维护
 
-仓库的 `skill/` 是 Skill 目录。维护者运行发布构建时，脚本会把两端可执行文件及离线运行资产放到该目录，也会产生分别用于 Windows 和 Linux 的可安装归档。[开发与发布](docs/development.md) · [技术文档](docs/README.md) · [项目许可证](LICENSE) · [第三方许可](THIRD_PARTY.md)
+仓库的 `skill/` 是完整的安装目录。维护者运行发布构建时会更新这里的版本化二进制和离线资产，同时生成单平台归档供离线传递。[开发与发布](docs/development.md) · [技术文档](docs/README.md) · [项目许可证](LICENSE) · [第三方许可](THIRD_PARTY.md)

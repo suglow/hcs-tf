@@ -1,23 +1,21 @@
 # HCS Terraform Skill 使用教程
 
-这份教程使用 `0.1.0-m4r` 候选包，适合初次使用 HCS Terraform Skill 的客户和工程师。四个案例依次练习从需求生成网络工程、从架构图建模、在既有 VPC 中新建子网，以及修复连错 VPC 的工程。可以把各案例的需求交给 Agent，也可以在终端复现已有样例。
+这份教程使用 Git 仓库内的 HCS Terraform Skill，适合初次使用的客户和工程师。四个案例依次练习从需求生成网络工程、从架构图建模、在既有 VPC 中新建子网，以及修复连错 VPC 的工程。可以把各案例的需求交给 Agent，也可以在终端复现已有样例。
 
 ## 开始前
 
-选择 Windows AMD64 ZIP 或 Linux AMD64 tar.gz。用宿主 Agent 支持的方式加载解压目录中的 `SKILL.md`，保留它和同目录的 `references/`、`examples/`、`bin/`、`bundle/`、`manifests/`。也可以把 `SKILL.md` 的绝对路径告诉能够读取文件并执行本地命令的 Agent。让 Agent 把工程和报告保存到解压目录之外。
+先获取仓库的 `main` 分支。按 [README 安装 Skill](../README.md#安装到-codex)，或把仓库内 `skill/SKILL.md` 的绝对路径告诉能够读取文件并执行本地命令的 Agent。让 Agent 把工程和报告保存到 Skill 目录之外。
 
-客户机可直接使用包内工具完成离线练习。练习不需要 HCS 凭证，需要允许 Terraform 与内置 Provider 通过本机回环通信。归档的校验值随同名 `.sha256` 文件提供。
+客户机可直接使用仓库内的工具完成离线练习。练习不需要 HCS 凭证，需要允许 Terraform 与内置 Provider 通过本机回环通信。
 
-在**最终归档所在目录**打开终端，选对应平台执行一次。后续案例在同一个终端中执行。重做案例时，从解压步骤创建新的工作目录。
+在**仓库根目录**打开终端，选对应平台执行一次。后续案例在同一个终端中执行。重做案例时，重新创建一个工作目录。
 
 **Windows PowerShell**
 
 ```powershell
-$lesson = Join-Path (Get-Location).Path ("hcs-lesson-" + [guid]::NewGuid().ToString("N"))
-$pkg = Join-Path $lesson 'package'
-$work = Join-Path $lesson 'work'
+$pkg = (Resolve-Path './skill').Path
+$work = Join-Path (Get-Location).Path ("runs/hcs-lesson-" + [guid]::NewGuid().ToString("N"))
 New-Item -ItemType Directory -Path $work -Force | Out-Null
-Expand-Archive -LiteralPath './hcs-terraform_0.1.0-m4r_windows_amd64.zip' -DestinationPath $pkg
 Set-Alias -Name hcs-tf -Value (Join-Path $pkg 'bin/windows_amd64/hcs-tf.exe')
 Set-Location $work
 ```
@@ -25,12 +23,11 @@ Set-Location $work
 **Linux shell**
 
 ```sh
-lesson="$(mktemp -d "$PWD/hcs-lesson.XXXXXX")"
-pkg="$lesson/package"
-mkdir -p "$pkg" "$lesson/work"
-tar -xzf ./hcs-terraform_0.1.0-m4r_linux_amd64.tar.gz -C "$pkg"
+pkg="$PWD/skill"
+mkdir -p runs
+lesson="$(mktemp -d "$PWD/runs/hcs-lesson.XXXXXX")"
 export PATH="$pkg/bin/linux_amd64:$PATH"
-cd "$lesson/work"
+cd "$lesson"
 ```
 
 两端执行相同的检查。

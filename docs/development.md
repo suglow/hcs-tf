@@ -119,13 +119,13 @@ go vet ./...
 开发机在项目根目录执行：
 
 ```powershell
-./build/release.ps1 -Version 0.1.0-m4r -OutputDirectory ./dist/releases-m4r
+./build/release.ps1 -Version 0.1.0-m4s -OutputDirectory ./dist/releases-m4s
 ```
 
 脚本交叉编译两个平台的 `hcs-tf`，再调用 `hcs-release` 分别生成 ZIP 和 SHA256 sidecar。故障诊断时也可在 Windows 开发机显式交叉构建，并让发布工具按宿主平台运行：
 
 ```powershell
-$releaseVersion = '0.1.0-m4r'
+$releaseVersion = '0.1.0-m4s'
 $env:GOOS = 'windows'
 $env:GOARCH = 'amd64'
 go build -ldflags "-X main.Version=$releaseVersion" -o ./dist/windows_amd64/hcs-tf.exe ./cmd/hcs-tf

@@ -2,7 +2,7 @@
 
 ## 开发资产与发行入口
 
-固定资产清单记录 Terraform、HCS Provider 和 Provider 源码的版本与来源。开发机可还原 `m0-poc/` 的包结构，用固定工具运行源码集成测试。Windows 开发机运行 `build/release.ps1` 交叉编译两个 AMD64 CLI，再运行 `hcs-release` 核对输入并生成归档。构建也把双平台可执行文件和运行资产放到仓库的 `skill/`，供本地直接运行。客户从平台归档安装并执行包内 `hcs-tf`。[开发机准备与命令](development.md) · [资产清单](../m0-poc/manifests/sources.json) · [发行脚本](../build/release.ps1)
+固定资产清单记录 Terraform、HCS Provider 和 Provider 源码的版本与来源。开发机可还原 `m0-poc/` 的包结构，用固定工具运行源码集成测试。Windows 开发机运行 `build/release.ps1` 交叉编译两个 AMD64 CLI，再运行 `hcs-release` 核对输入并生成归档。构建也刷新 Git 管理的 `skill/`。客户复制完整的 `skill/` 就能安装。仓库里的 Terraform 用 ZIP 保存，`hcs-tf` 在运行时解压到临时目录并按固定摘要核验。[开发机准备与命令](development.md) · [资产清单](../m0-poc/manifests/sources.json) · [发行脚本](../build/release.ps1)
 
 在 Windows 开发机的仓库根目录构建候选时，可用独立输出目录保存结果。
 

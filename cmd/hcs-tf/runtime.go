@@ -1,6 +1,7 @@
 package main
 
 import (
+	"archive/zip"
 	"bytes"
 	"context"
 	"crypto/sha256"
@@ -26,7 +27,10 @@ const providerConfig = `terraform {
 }
 `
 
-type toolchain struct{ binary, mirror, config string }
+type toolchain struct {
+	binary, mirror, config      string
+	binaryArchive, binarySHA256 string
+}
 
 func loadRuntime(root string) (toolchain, error) {
 	var rt toolchain
@@ -42,7 +46,7 @@ func loadRuntime(root string) (toolchain, error) {
 	if runtime.GOOS == "windows" {
 		bin += ".exe"
 	}
-	zip := "provider-mirror/" + address + "/terraform-provider-hcs_2.4.29_" + platform + ".zip"
+	provider := "provider-mirror/" + address + "/terraform-provider-hcs_2.4.29_" + platform + ".zip"
 	raw, err := os.ReadFile(filepath.Join(root, "manifests", "runtime.sha256"))
 	if err != nil {
 		return rt, err
@@ -54,13 +58,19 @@ func loadRuntime(root string) (toolchain, error) {
 			sums[parts[1]] = parts[0]
 		}
 	}
-	for _, name := range []string{bin, zip} {
-		if err := verify(filepath.Join(root, "bundle", filepath.FromSlash(name)), sums[name]); err != nil {
-			return rt, err
-		}
+	bundle := filepath.Join(root, "bundle")
+	rt.binary = filepath.Join(bundle, filepath.FromSlash(bin))
+	rt.mirror = filepath.Join(bundle, "provider-mirror")
+	if _, err := os.Stat(rt.binary + ".zip"); err == nil {
+		rt.binaryArchive, rt.binarySHA256 = rt.binary+".zip", sums[bin]
+	} else if !os.IsNotExist(err) {
+		return rt, err
+	} else if err := verify(rt.binary, sums[bin]); err != nil {
+		return rt, err
 	}
-	rt.binary = filepath.Join(root, "bundle", filepath.FromSlash(bin))
-	rt.mirror = filepath.Join(root, "bundle", "provider-mirror")
+	if err := verify(filepath.Join(bundle, filepath.FromSlash(provider)), sums[provider]); err != nil {
+		return rt, err
+	}
 	return rt, nil
 }
 func verify(path, expected string) error {
@@ -79,10 +89,47 @@ func verify(path, expected string) error {
 	return nil
 }
 func (rt *toolchain) configure(dir string) error {
+	if rt.binaryArchive != "" {
+		binary := filepath.Join(dir, filepath.Base(rt.binary))
+		if err := unpackTerraform(rt.binaryArchive, binary, rt.binarySHA256); err != nil {
+			return fmt.Errorf("prepare bundled Terraform: %w", err)
+		}
+		rt.binary = binary
+	}
 	rt.config = filepath.Join(dir, "terraform.rc")
 	path := strings.NewReplacer("${", "$${", "%{", "%%{").Replace(filepath.ToSlash(rt.mirror))
 	data := fmt.Sprintf("disable_checkpoint = true\nprovider_installation {\n filesystem_mirror {\n path = %s\n include = [%q]\n }\n}\n", strconv.Quote(path), address)
 	return os.WriteFile(rt.config, []byte(data), 0600)
+}
+
+func unpackTerraform(archive, binary, expected string) error {
+	reader, err := zip.OpenReader(archive)
+	if err != nil {
+		return err
+	}
+	defer reader.Close()
+	entry, err := reader.Open(filepath.Base(binary))
+	if err != nil {
+		return err
+	}
+	defer entry.Close()
+	out, err := os.OpenFile(binary, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0700)
+	if err != nil {
+		return err
+	}
+	hash := sha256.New()
+	_, copyErr := io.Copy(io.MultiWriter(out, hash), entry)
+	closeErr := out.Close()
+	if copyErr != nil {
+		return copyErr
+	}
+	if closeErr != nil {
+		return closeErr
+	}
+	if fmt.Sprintf("%x", hash.Sum(nil)) != expected {
+		return fmt.Errorf("SHA256 mismatch: %s", archive)
+	}
+	return nil
 }
 func (rt toolchain) exec(ctx context.Context, dir string, args ...string) ([]byte, []byte, error) {
 	cmd := exec.CommandContext(ctx, rt.binary, args...)

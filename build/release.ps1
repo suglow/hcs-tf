@@ -54,8 +54,12 @@ foreach ($platform in @('windows_amd64', 'linux_amd64')) {
 
 $skillRoot = Join-Path $workspace 'skill'
 $assets = Join-Path $workspace 'm0-poc'
+Add-Type -AssemblyName System.IO.Compression
 foreach ($entry in @(
-    @{ Source = (Join-Path $assets 'bundle'); Target = 'bundle' }
+    @{ Source = (Join-Path $assets 'bundle/catalog'); Target = 'bundle/catalog' }
+    @{ Source = (Join-Path $assets 'bundle/licenses'); Target = 'bundle/licenses' }
+    @{ Source = (Join-Path $assets 'bundle/provider-mirror'); Target = 'bundle/provider-mirror' }
+    @{ Source = (Join-Path $assets 'bundle/provider-source'); Target = 'bundle/provider-source' }
     @{ Source = (Join-Path $assets 'manifests'); Target = 'manifests' }
     @{ Source = (Join-Path $workspace 'examples'); Target = 'examples' }
 )) {
@@ -69,6 +73,30 @@ foreach ($platform in @('windows_amd64', 'linux_amd64')) {
     $null = New-Item -ItemType Directory -Force -Path $target
     $name = if ($platform -eq 'windows_amd64') { 'hcs-tf.exe' } else { 'hcs-tf' }
     Copy-Item -LiteralPath (Join-Path $workspace "dist/$platform/$name") -Destination $target -Force
+
+    # Keep each platform's Terraform within a practical Git file size.
+    $terraform = if ($platform -eq 'windows_amd64') { 'terraform.exe' } else { 'terraform' }
+    $runtime = Join-Path $skillRoot "bundle/bin/$platform"
+    $null = New-Item -ItemType Directory -Force -Path $runtime
+    $zipPath = Join-Path $workspace "dist/$platform/$terraform.zip"
+    $stream = [IO.File]::Create($zipPath)
+    try {
+        $archive = [IO.Compression.ZipArchive]::new($stream, [IO.Compression.ZipArchiveMode]::Create, $true)
+        try {
+            $entry = $archive.CreateEntry($terraform, [IO.Compression.CompressionLevel]::Optimal)
+            $entry.LastWriteTime = [DateTimeOffset]::new(1980, 1, 1, 0, 0, 0, [TimeSpan]::Zero)
+            $inputFile = [IO.File]::OpenRead((Join-Path $assets "bundle/bin/$platform/$terraform"))
+            try {
+                $entryStream = $entry.Open()
+                try { $inputFile.CopyTo($entryStream) }
+                finally { $entryStream.Dispose() }
+            }
+            finally { $inputFile.Dispose() }
+        }
+        finally { $archive.Dispose() }
+    }
+    finally { $stream.Dispose() }
+    Copy-Item -LiteralPath $zipPath -Destination $runtime -Force
 }
 foreach ($name in @('LICENSE', 'THIRD_PARTY.md')) {
     Copy-Item -LiteralPath (Join-Path $workspace $name) -Destination $skillRoot -Force
