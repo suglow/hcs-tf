@@ -1,0 +1,34 @@
+{
+  "schema_version": 1,
+  "name": "edge-network",
+  "resources": [
+    {
+      "logical_id": "edge",
+      "type": "hcs_vpc",
+      "arguments": {
+        "name": "edge",
+        "cidr": "10.40.0.0/16"
+      }
+    },
+    {
+      "logical_id": "compute",
+      "type": "hcs_vpc",
+      "arguments": {
+        "name": "compute",
+        "cidr": "10.41.0.0/16"
+      }
+    },
+    {
+      "logical_id": "application",
+      "type": "hcs_vpc_subnet",
+      "arguments": {
+        "name": "application",
+        "cidr": "10.40.1.0/24",
+        "gateway_ip": "10.40.1.1",
+        "vpc_id": {
+          "$ref": "edge.id"
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,44 @@
+{
+  "terraform_version": "1.17.1",
+  "hcs_provider_version": "2.4.29",
+  "terraform_checksums_url": "https://releases.hashicorp.com/terraform/1.17.1/terraform_1.17.1_SHA256SUMS",
+  "terraform_checksums_signature_url": "https://releases.hashicorp.com/terraform/1.17.1/terraform_1.17.1_SHA256SUMS.72D7468F.sig",
+  "terraform_signing_key_url": "https://www.hashicorp.com/.well-known/pgp-key.txt",
+  "terraform_signing_key_fingerprint": "C874011F0AB405110D02105534365D9472D7468F",
+  "provider_checksums_url": "https://github.com/huaweicloud/terraform-provider-hcs/releases/download/v2.4.29/terraform-provider-hcs_2.4.29_SHA256SUMS",
+  "provider_checksums_signature_url": "https://github.com/huaweicloud/terraform-provider-hcs/releases/download/v2.4.29/terraform-provider-hcs_2.4.29_SHA256SUMS.sig",
+  "provider_signing_key_url": "https://registry.terraform.io/v1/providers/huaweicloud/hcs/2.4.29/download/linux/amd64",
+  "provider_signing_key_fingerprint": "F525CEF54637C06794CC5C674FFE1736199213B8",
+  "assets": [
+    {
+      "file": "terraform_1.17.1_linux_amd64.zip",
+      "url": "https://releases.hashicorp.com/terraform/1.17.1/terraform_1.17.1_linux_amd64.zip",
+      "sha256": "4638628058e71a55212b1c563712eac03b902128f40740f3dc8174df12135061",
+      "checksum_source": "HashiCorp release checksum list"
+    },
+    {
+      "file": "terraform_1.17.1_windows_amd64.zip",
+      "url": "https://releases.hashicorp.com/terraform/1.17.1/terraform_1.17.1_windows_amd64.zip",
+      "sha256": "a3b71365cff94c0f978cf75d86addb075ea1bb6409055ea0ab359bf057d7898a",
+      "checksum_source": "HashiCorp release checksum list"
+    },
+    {
+      "file": "terraform-provider-hcs_2.4.29_linux_amd64.zip",
+      "url": "https://github.com/huaweicloud/terraform-provider-hcs/releases/download/v2.4.29/terraform-provider-hcs_2.4.29_linux_amd64.zip",
+      "sha256": "f0726de108a9e522a12718ed3f2d1dbbab7c8ef6dae168ab27018d7f22d8e4d4",
+      "checksum_source": "Huawei release checksum list and GitHub asset digest"
+    },
+    {
+      "file": "terraform-provider-hcs_2.4.29_windows_amd64.zip",
+      "url": "https://github.com/huaweicloud/terraform-provider-hcs/releases/download/v2.4.29/terraform-provider-hcs_2.4.29_windows_amd64.zip",
+      "sha256": "7b76c33e4489b43f841a4b75611b6d8481bd9542fa65658af3294ebbce18d71b",
+      "checksum_source": "Huawei release checksum list and GitHub asset digest"
+    },
+    {
+      "file": "v2.4.29.tar.gz",
+      "url": "https://github.com/huaweicloud/terraform-provider-hcs/archive/refs/tags/v2.4.29.tar.gz",
+      "sha256": "78559d88e5bfa8b4dcfd26aaa5204118cdb154d290bc2beeb10f896ad29ffa38",
+      "checksum_source": "SHA256 recorded locally for the GitHub-generated source archive"
+    }
+  ]
+}

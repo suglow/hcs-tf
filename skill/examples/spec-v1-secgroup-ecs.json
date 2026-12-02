@@ -1,0 +1,115 @@
+{
+  "schema_version": 1,
+  "name": "web-service",
+  "variables": {
+    "image_id": {
+      "type": "string",
+      "description": "Approved HCS image identifier"
+    },
+    "flavor_id": {
+      "type": "string",
+      "description": "Approved HCS ECS flavor identifier"
+    },
+    "availability_zone": {
+      "type": "string",
+      "description": "Approved availability zone"
+    }
+  },
+  "resources": [
+    {
+      "logical_id": "edge",
+      "type": "hcs_vpc",
+      "arguments": {
+        "name": "edge",
+        "cidr": "10.50.0.0/16"
+      }
+    },
+    {
+      "logical_id": "application",
+      "type": "hcs_vpc_subnet",
+      "arguments": {
+        "name": "application",
+        "cidr": "10.50.1.0/24",
+        "gateway_ip": "10.50.1.1",
+        "vpc_id": {
+          "$ref": "edge.id"
+        }
+      }
+    },
+    {
+      "logical_id": "data",
+      "type": "hcs_vpc_subnet",
+      "arguments": {
+        "name": "data",
+        "cidr": "10.50.2.0/24",
+        "gateway_ip": "10.50.2.1",
+        "vpc_id": {
+          "$ref": "edge.id"
+        }
+      }
+    },
+    {
+      "logical_id": "web",
+      "type": "hcs_networking_secgroup",
+      "arguments": {
+        "name": "web",
+        "description": "Web traffic"
+      }
+    },
+    {
+      "logical_id": "admin",
+      "type": "hcs_networking_secgroup",
+      "arguments": {
+        "name": "admin",
+        "description": "Administrative access"
+      }
+    },
+    {
+      "logical_id": "allow_http",
+      "type": "hcs_networking_secgroup_rule",
+      "arguments": {
+        "direction": "ingress",
+        "ethertype": "IPv4",
+        "protocol": "tcp",
+        "port_range_min": 80,
+        "port_range_max": 80,
+        "remote_ip_prefix": "0.0.0.0/0",
+        "security_group_id": {
+          "$ref": "web.id"
+        }
+      }
+    },
+    {
+      "logical_id": "server",
+      "type": "hcs_ecs_compute_instance",
+      "arguments": {
+        "name": "server",
+        "image_id": {
+          "$var": "image_id"
+        },
+        "flavor_id": {
+          "$var": "flavor_id"
+        },
+        "availability_zone": {
+          "$var": "availability_zone"
+        },
+        "security_group_ids": [
+          {
+            "$ref": "web.id"
+          }
+        ],
+        "system_disk_type": "business_type_01",
+        "system_disk_size": 40
+      },
+      "blocks": {
+        "network": [
+          {
+            "uuid": {
+              "$ref": "application.id"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}
