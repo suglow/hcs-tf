@@ -351,6 +351,19 @@ func repairRun(
 			} else {
 				round.Project = project
 				code = validateProjectWithRuntime(root, project, runs, &validationReport, loadRuntime)
+				if code == 0 {
+					stage := validationReport.beginStage("approved_configuration")
+					err := generate.CheckApprovedConfiguration(c, confirmed, spec)
+					if err != nil {
+						code = validationReport.failStage(stage, nil, nil, err, 1)
+					} else {
+						validationReport.finishStage(stage, nil, nil, 0, nil)
+						validationReport.Stage = "test"
+					}
+					if err := persistValidationReport(&validationReport); err != nil {
+						code = validationReport.fail(err, 2)
+					}
+				}
 			}
 		}
 	}

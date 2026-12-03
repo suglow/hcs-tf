@@ -9,7 +9,7 @@ import (
 	"testing"
 )
 
-func checkDeliveryFixture(t *testing.T, files map[string]string, approved string, code int, reason string, checked int) {
+func checkDeliveryFixture(t *testing.T, files map[string]string, approved string, code int, reason string, checked int, options ...string) {
 	t.Helper()
 	project := t.TempDir()
 	for name, data := range files {
@@ -26,7 +26,7 @@ func checkDeliveryFixture(t *testing.T, files map[string]string, approved string
 		t.Fatal(err)
 	}
 	var out bytes.Buffer
-	got := run([]string{"inputs", "check", "--project", project, "--confirmed", confirmed, "--json"}, &out)
+	got := run(append([]string{"inputs", "check", "--project", project, "--confirmed", confirmed, "--json"}, options...), &out)
 	var result struct {
 		Status, Stage, Reason string
 		Checked               int
@@ -66,7 +66,7 @@ zones = ["west", "east"]
 flags = [true, -1.5]
 `,
 	}
-	checkDeliveryFixture(t, files, `{"flags":[true,-1.5],"sites":{"green":{"enabled":false,"ports":[],"id":"green"},"blue":{"id":"secret-sentinel","enabled":true,"ports":[80,443]}},"zones":["west","east"]}`, 0, "", 3)
+	checkDeliveryFixture(t, files, `{"flags":[true,-1.5],"sites":{"green":{"enabled":false,"ports":[],"id":"green"},"blue":{"id":"secret-sentinel","enabled":true,"ports":[80,443]}},"zones":["west","east"]}`, 0, "", 3, "--confirmed-defaults", writeGenerateSpec(t, `{"optional_input":"fallback"}`))
 }
 
 func TestInputsRejectsIncorrectHandOff(t *testing.T) {

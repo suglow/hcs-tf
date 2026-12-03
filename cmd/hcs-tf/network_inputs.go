@@ -93,17 +93,55 @@ func fieldPath(base, field string) string {
 // Consume named network layouts only. Tenant IDs, arbitrary maps and labels
 // are opaque. Callers can supply one normalized scope per actual VPC.
 func (r *networkReview) inspect(fields map[string]cty.Value) {
-	r.scope("", fields)
+	root := newNetworkScope("", fields, vpcIdentity{})
+	scopes := []networkScope{root}
 	vpc := fields["vpc"]
 	if vpc != cty.NilVal && !vpc.IsNull() && vpc.Type().IsObjectType() && (vpc.Type().HasAttribute("vpc_cidr") || vpc.Type().HasAttribute("vpc_subnets")) {
-		r.scope("vpc", vpc.AsValueMap())
-		return
+		scopes = append(scopes, newNetworkScope("vpc", vpc.AsValueMap(), root.identity))
+	} else {
+		walkNetworkItems(vpc, "vpc", func(path string, item cty.Value) {
+			if item.Type().IsObjectType() && !item.IsNull() {
+				scopes = append(scopes, newNetworkScope(path, item.AsValueMap(), root.identity))
+			}
+		})
 	}
-	walkNetworkItems(vpc, "vpc", func(path string, item cty.Value) {
-		if item.Type().IsObjectType() && !item.IsNull() {
-			r.scope(path, item.AsValueMap())
-		}
-	})
+	ranges := make(map[vpcIdentity][]namedPrefix)
+	for _, scope := range scopes {
+		ranges[scope.identity] = append(ranges[scope.identity], r.vpcRanges(scope.base, scope.fields)...)
+	}
+	siblings := make(map[vpcIdentity][]namedPrefix)
+	for _, scope := range scopes {
+		r.checkScopeSubnets(scope, ranges, siblings)
+	}
+}
+
+type vpcIdentity struct {
+	region, project, id string
+	scope, selector     string
+}
+
+type networkScope struct {
+	base     string
+	fields   map[string]cty.Value
+	identity vpcIdentity
+}
+
+func newNetworkScope(base string, fields map[string]cty.Value, parent vpcIdentity) networkScope {
+	identity := vpcIdentity{
+		region:  firstInputString(fields, "region"),
+		project: firstInputString(fields, "project_id", "project_name"),
+		id:      firstInputString(fields, "vpc_id", "existing_vpc_id"),
+	}
+	if identity.region == "" {
+		identity.region = parent.region
+	}
+	if identity.project == "" {
+		identity.project = parent.project
+	}
+	if identity.id == "" {
+		identity.scope = base
+	}
+	return networkScope{base: base, fields: fields, identity: identity}
 }
 
 func walkNetworkItems(collection cty.Value, path string, visit func(string, cty.Value)) bool {
@@ -132,7 +170,7 @@ type namedPrefix struct {
 	prefix netip.Prefix
 }
 
-func (r *networkReview) scope(base string, fields map[string]cty.Value) {
+func (r *networkReview) vpcRanges(base string, fields map[string]cty.Value) []namedPrefix {
 	var parents []namedPrefix
 	addParent := func(path string, val cty.Value) {
 		if p := r.prefix(path, val); p.IsValid() {
@@ -151,21 +189,25 @@ func (r *networkReview) scope(base string, fields map[string]cty.Value) {
 		}
 		walkNetworkItems(val, fieldPath(base, key), addParent)
 	}
-	siblings := map[string][]namedPrefix{}
-	check := func(path string, f map[string]cty.Value, cidrKey, group string, ranges []namedPrefix) {
-		subnet := r.subnet(path, f, cidrKey, ranges)
-		if group == "" || !subnet.prefix.IsValid() {
+	return parents
+}
+
+func (r *networkReview) checkScopeSubnets(scope networkScope, ranges, siblings map[vpcIdentity][]namedPrefix) {
+	base, fields := scope.base, scope.fields
+	check := func(path string, f map[string]cty.Value, cidrKey string, identity vpcIdentity, compareSiblings bool) {
+		subnet := r.subnet(path, f, cidrKey, ranges[identity])
+		if !compareSiblings || !subnet.prefix.IsValid() {
 			return
 		}
-		for _, other := range siblings[group] {
+		for _, other := range siblings[identity] {
 			if other.prefix.Overlaps(subnet.prefix) {
 				r.Issues = append(r.Issues, networkFinding{"subnet_overlap", subnet.path, other.path})
 				break
 			}
 		}
-		siblings[group] = append(siblings[group], subnet)
+		siblings[identity] = append(siblings[identity], subnet)
 	}
-	check(base, fields, "subnet_cidr", "parent", parents)
+	check(base, fields, "subnet_cidr", scope.identity, true)
 	for _, key := range []string{"vpc_subnets", "application_subnets"} {
 		container := fieldPath(base, key)
 		recognized := walkNetworkItems(fields[key], container, func(path string, item cty.Value) {
@@ -179,8 +221,9 @@ func (r *networkReview) scope(base string, fields map[string]cty.Value) {
 				cidrKey = "cidr"
 			}
 			before := r.NetworkFields
-			group, ranges := subnetScope(key, fields, f, parents)
-			check(path, f, cidrKey, group, ranges)
+			identity := subnetVpc(scope, f)
+			knownGroup := key == "vpc_subnets" || identity.id != "" || identity.selector != "" || len(ranges[identity]) > 0
+			check(path, f, cidrKey, identity, knownGroup)
 			if before == r.NetworkFields {
 				r.Pending = append(r.Pending, networkFinding{Rule: "subnet_range_unknown", Path: path})
 			}
@@ -191,26 +234,33 @@ func (r *networkReview) scope(base string, fields map[string]cty.Value) {
 	}
 }
 
-// Only compare siblings within a shared VPC. A child binding takes
-// precedence over containment inferred from the enclosing collection.
-func subnetScope(collection string, parent, child map[string]cty.Value, ranges []namedPrefix) (string, []namedPrefix) {
-	for _, key := range []string{"vpc_id", "existing_vpc_id", "vpc_key", "vpc_name"} {
+// IDs take precedence over display names and local business keys.
+func subnetVpc(parent networkScope, child map[string]cty.Value) vpcIdentity {
+	identity := parent.identity
+	if id := firstInputString(child, "vpc_id", "existing_vpc_id"); id != "" {
+		identity.id = id
+		identity.scope = ""
+		return identity
+	}
+	for _, key := range []string{"vpc_key", "vpc_name"} {
 		value := inputString(child[key])
-		if value == "" {
-			continue
-		}
-		if key == "existing_vpc_id" || key == "vpc_id" {
-			if value != inputString(parent["existing_vpc_id"]) && value != inputString(parent["vpc_id"]) {
-				return "id=" + value, nil
-			}
-		} else if value != inputString(parent[key]) {
-			return key + "=" + value, nil
+		if value != "" && value != inputString(parent.fields[key]) {
+			identity.id = ""
+			identity.scope = parent.base
+			identity.selector = key + "=" + value
+			return identity
 		}
 	}
-	if collection == "application_subnets" && len(ranges) == 0 && inputString(parent["vpc_id"]) == "" && inputString(parent["existing_vpc_id"]) == "" {
-		return "", nil
+	return identity
+}
+
+func firstInputString(fields map[string]cty.Value, keys ...string) string {
+	for _, key := range keys {
+		if value := inputString(fields[key]); value != "" {
+			return value
+		}
 	}
-	return "parent", ranges
+	return ""
 }
 
 func inputString(val cty.Value) string {

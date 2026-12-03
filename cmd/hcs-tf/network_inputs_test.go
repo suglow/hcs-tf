@@ -80,5 +80,5 @@ func TestNetworkReviewKeepsExplicitVpcBindingsSeparate(t *testing.T) {
 }
 
 func TestDeliveryChecksNetworkDefaults(t *testing.T) {
-	checkDeliveryFixture(t, map[string]string{"variables.tf": "variable \"subnet_cidr\" { default = \"10.0.1.0/24\" }\nvariable \"gateway_ip\" { default = \"10.0.2.1\" }\n", "terraform.tfvars": ""}, "{}", 1, "invalid_network", 0)
+	checkDeliveryFixture(t, map[string]string{"variables.tf": "variable \"subnet_cidr\" { default = \"10.0.1.0/24\" }\nvariable \"gateway_ip\" { default = \"10.0.2.1\" }\n", "terraform.tfvars": ""}, "{}", 1, "invalid_network", 0, "--confirmed-defaults", writeGenerateSpec(t, `{"subnet_cidr":"10.0.1.0/24","gateway_ip":"10.0.2.1"}`))
 }

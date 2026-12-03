@@ -198,6 +198,12 @@ func resolve(spec Spec, c catalog.Catalog) (resolvedSpec, error) {
 		if err := validateArguments(prefix, resource.Arguments, schema.Block.Attributes); err != nil {
 			problems = append(problems, err)
 		}
+		// Provider 2.4.29 exposes these as optional/computed in the schema,
+		// but ECS creation calls getFlavor and requires an effective ID.
+		if _, hasFlavor := schema.Block.Attributes["flavor_id"]; resource.Type == "hcs_ecs_compute_instance" && hasFlavor &&
+			!hasFlavorInput(resource.Arguments) {
+			problems = append(problems, fmt.Errorf("%s.arguments.flavor_id is required for ECS creation (flavor_name also accepts the ECS flavor ID)", prefix))
+		}
 		refs, err := collectAttributeAssertions(
 			resource,
 			[]pathPart{{name: resource.Type}, {name: resource.LogicalID}},
@@ -219,6 +225,19 @@ func resolve(spec Spec, c catalog.Catalog) (resolvedSpec, error) {
 		return resolvedSpec{}, errors.Join(problems...)
 	}
 	return result, nil
+}
+
+func hasFlavorInput(arguments map[string]any) bool {
+	value := arguments["flavor_id"]
+	if value == nil || value == "" {
+		value = arguments["flavor_name"]
+	}
+	if literal, ok := value.(string); ok {
+		return strings.TrimSpace(literal) != ""
+	}
+	_, variable, varErr := parseVariable(value)
+	_, reference, refErr := parseReference(value)
+	return variable && varErr == nil || reference && refErr == nil
 }
 
 func validateArguments(prefix string, arguments map[string]any, schemas map[string]attributeSchema) error {

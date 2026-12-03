@@ -122,7 +122,7 @@ go vet ./...
 ./build/release.ps1 -Version 0.1.0-m4s -OutputDirectory ./dist/releases-m4s
 ```
 
-脚本交叉编译两个平台的 `hcs-tf`，再调用 `hcs-release` 分别生成 ZIP 和 SHA256 sidecar。故障诊断时也可在 Windows 开发机显式交叉构建，并让发布工具按宿主平台运行：
+脚本先运行 `TestReleaseGate` 发布验收，再交叉编译两个平台并生成归档及 SHA256 文件。用例覆盖缺少 ECS 规格、修复改变批准绑定或添加配置、默认值漂移、同一 VPC 的跨分组子网重叠。修复用例使用 `m0-poc` 内固定的 Terraform 与 HCS Provider。任一用例失败即结束本次构建。下方命令用于本地诊断低层构建与打包，发布候选从上述脚本生成。
 
 ```powershell
 $releaseVersion = '0.1.0-m4s'

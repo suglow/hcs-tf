@@ -38,6 +38,7 @@
       "type": "hcs_ecs_compute_instance",
       "arguments": {
         "name": "server",
+        "flavor_id": "approved-flavor-id",
         "image_id": {
           "$var": "image_id"
         }
@@ -70,6 +71,8 @@
 Supported variable types are `string`, `number`, `bool`, `list(string)`, `set(string)`, and `map(string)`.
 
 For an ECS image lookup, the flat model can use a synthetic `$var` in offline tests. Build the actual IMS query and the ECS binding in the deployment module from the customer's confirmed filters. Test the actual binding and match count as described in [ECS image selection](image-selection.md); a passing flat mock alone covers only its input binding.
+
+ECS creation requires a flavor ID. Supply a confirmed `flavor_id`, or use a string input for the result of an approved deployment-time lookup in the flat model. Provider 2.4.29 accepts `flavor_name` as an alias that still takes the flavor ID. The example's ID is for offline practice.
 
 ## Validation limits
 

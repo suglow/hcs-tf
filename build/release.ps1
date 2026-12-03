@@ -23,6 +23,19 @@ $env:GOCACHE = Join-Path $workspace '.dev/gocache'
 $env:GOMODCACHE = Join-Path $workspace '.dev/modules'
 $null = New-Item -ItemType Directory -Force -Path $env:GOCACHE, $env:GOMODCACHE
 $env:GOTOOLCHAIN = 'local'
+$env:GOOS = 'windows'
+$env:GOARCH = 'amd64'
+$previousTestPackage = $env:HCS_TF_TEST_PACKAGE
+try {
+    $env:HCS_TF_TEST_PACKAGE = (Resolve-Path -LiteralPath (Join-Path $workspace 'm0-poc')).Path
+    & $go -C $workspace test -count=1 -run '^TestReleaseGate' -v ./cmd/hcs-tf
+    if ($LASTEXITCODE -ne 0) {
+        throw 'Release blocked: a required acceptance test failed'
+    }
+} finally {
+    $env:HCS_TF_TEST_PACKAGE = $previousTestPackage
+}
+
 foreach ($platform in @('windows_amd64', 'linux_amd64')) {
     $os, $architecture = $platform.Split('_')
     $env:GOOS = $os

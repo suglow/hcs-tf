@@ -32,6 +32,8 @@ Use `catalog show <type> --json` to verify resource fields. For an existing tena
 
 For a Terraform delivery, read the required [Terraform output standard](references/terraform-output-standard.md) before designing the project. Confirm which resources to create or reuse, which values belong in deployment inputs, and any customer-specific Terraform or Provider installation requirements.
 
+For each new ECS, resolve the flavor source before generation. A fixed flavor uses the confirmed ID. For a deployment-time lookup, use a string variable in the flat model and verify the actual result binding in the deployment module.
+
 Before generating deployment HCL, present the complete proposed input values, sources and bindings for approval. Keep a separate offline record of the customer's approval. Resume from that record after a pause. A missing material decision keeps the deployment pending. After a change, reconfirm only the affected values and dependent relationships.
 
 ## Generate and validate
@@ -86,6 +88,8 @@ Flat-project repair is complete only when `status=passed`, the full validation p
 Write the actual `terraform.tfvars` in the deployment project root from the approved input record. Include only the confirmed literal root assignments. Write a comment-only file if the approved set is empty. Keep the separate `confirmed-inputs.json` snapshot in the offline evidence directory. An example file cannot satisfy this handoff.
 
 Run the packaged `hcs-tf inputs check --project <deployment-root> --confirmed <offline-evidence/confirmed-inputs.json> --json`. Require exit 0 and `status=passed` before handoff. Trace each approved instance key from the root input through module arguments to its actual consumer; record the result alongside the check. An equal value file cannot establish that a module uses the intended variable. Repeat both checks on the repaired delivery.
+
+When the customer approves using an omitted root variable's declared default, record the approved value in a separate offline `confirmed-defaults.json` and add `--confirmed-defaults <offline-evidence/confirmed-defaults.json>`. Confirm drift with the customer before changing that record. [Recording defaults](references/input-confirmation.md#记录采用的默认值)
 
 Inspect all network `issues` and `pending` entries. Recheck the effective values at the resource for custom names, derived gateways, defaults and secondary ranges using the same network review. Record what was verified, the affected instance and any outstanding site check in the handoff and operator instructions.
 

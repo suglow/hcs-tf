@@ -38,17 +38,18 @@ func runInputs(args []string, out io.Writer) int {
 	flags.SetOutput(io.Discard)
 	project := flags.String("project", "", "deployment root containing terraform.tfvars")
 	confirmed := flags.String("confirmed", "", "separate approved JSON object of root assignments")
+	defaults := flags.String("confirmed-defaults", "", "separate approved JSON object of adopted root defaults")
 	flags.Bool("json", true, "emit JSON")
 	if len(args) == 0 || args[0] != "check" || flags.Parse(args[1:]) != nil || flags.NArg() != 0 || *project == "" || *confirmed == "" {
 		return 2
 	}
 	result.Stage = "inputs"
-	result.Checked, result.Reason, result.Variable = checkProjectInputs(*project, *confirmed, &result.networkReview)
+	result.Checked, result.Reason, result.Variable = checkProjectInputs(*project, *confirmed, *defaults, &result.networkReview)
 	switch result.Reason {
 	case "":
 		result.Status = "passed"
 		return 0
-	case "unreadable_project", "unreadable_tfvars", "unreadable_confirmed", "unreadable_config":
+	case "unreadable_project", "unreadable_tfvars", "unreadable_confirmed", "unreadable_confirmed_defaults", "unreadable_config":
 		return 2
 	default:
 		return 1
@@ -61,7 +62,7 @@ type rootInput struct {
 	fallback   cty.Value
 }
 
-func checkProjectInputs(project, confirmed string, review *networkReview) (checked int, reason, variable string) {
+func checkProjectInputs(project, confirmed, defaults string, review *networkReview) (checked int, reason, variable string) {
 	entries, err := os.ReadDir(project)
 	if err != nil {
 		return 0, "unreadable_project", ""
@@ -122,6 +123,23 @@ func checkProjectInputs(project, confirmed string, review *networkReview) (check
 	if diags.HasErrors() {
 		return 0, "invalid_tfvars", ""
 	}
+	var approvedDefaults map[string]cty.Value
+	if defaults != "" {
+		info, err := os.Stat(defaults)
+		if err != nil || !info.Mode().IsRegular() {
+			return 0, "unreadable_confirmed_defaults", ""
+		}
+		if os.SameFile(info, actualInfo) || os.SameFile(info, confirmedInfo) {
+			return 0, "invalid_confirmed_defaults", ""
+		}
+		approvedDefaults, err = readInputObject(defaults)
+		if err != nil {
+			if _, ok := err.(*os.PathError); ok {
+				return 0, "unreadable_confirmed_defaults", ""
+			}
+			return 0, "invalid_confirmed_defaults", ""
+		}
+	}
 	for _, name := range slices.Sorted(maps.Keys(approved)) {
 		if _, declared := decls[name]; !declared {
 			return 0, "undeclared_variable", ""
@@ -155,12 +173,30 @@ func checkProjectInputs(project, confirmed string, review *networkReview) (check
 			return 0, "type_mismatch", name
 		}
 	}
+	for _, name := range slices.Sorted(maps.Keys(approvedDefaults)) {
+		decl, ok := decls[name]
+		if !ok || decl.required {
+			return 0, "missing_default", name
+		}
+		if actual[name] != nil {
+			return 0, "default_overridden", name
+		}
+		want := approvedDefaults[name]
+		effective, err := convert.Convert(want, decl.constraint)
+		if err != nil || !preservesInputValue(want, effective) || !decl.fallback.RawEquals(effective) {
+			return 0, "default_mismatch", name
+		}
+		approved[name] = want
+	}
 	for _, name := range slices.Sorted(maps.Keys(decls)) {
-		if decls[name].required && actual[name] == nil {
+		if actual[name] != nil {
+			continue
+		}
+		if decls[name].required {
 			return 0, "missing_required", name
 		}
-		if actual[name] == nil && decls[name].fallback != cty.NilVal {
-			approved[name] = decls[name].fallback
+		if _, ok := approvedDefaults[name]; !ok {
+			return 0, "unapproved_default", name
 		}
 	}
 	review.inspect(approved)
@@ -213,10 +249,11 @@ func readRootInputs(path string, decls map[string]rootInput) string {
 			if diags.HasErrors() {
 				return "invalid_declaration"
 			}
-			if _, err := convert.Convert(value, ty); err != nil {
+			converted, err := convert.Convert(value, ty)
+			if err != nil {
 				return "invalid_declaration"
 			}
-			defaultValue = value
+			defaultValue = converted
 		}
 		decls[name] = rootInput{constraint: ty, required: fallback == nil, fallback: defaultValue}
 	}

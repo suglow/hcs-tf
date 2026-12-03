@@ -127,3 +127,5 @@ terraform {
 3. 保留 `hcs-tf` 生成的扁平验证工程、断言和报告。它的离线 mock 结果对应扁平工程。模块调用、根 Provider 配置和 `tfvars` 需要在部署工程中单独核验。
 4. 若已有客户批准的目标 Terraform 和固定 HCS 本地插件，对模块化部署目录执行格式检查、本地初始化和静态校验，并记录结果。Terraform 0.12.31 使用 `terraform fmt -check -recursive`、`terraform init -backend=false -input=false -plugin-dir=<本地插件目录>`、`terraform validate -json`。缺少目标运行时或模块静态检查证据时，列出具体待验项。真实计划和部署单独授权。
 5. 以客户先前批准的独立 JSON 为依据，运行 `hcs-tf inputs check --project <部署根目录> --confirmed <确认记录目录/confirmed-inputs.json> --json`。检查实际 `terraform.tfvars`；失败时定位到对应参数，查看原始确认记录并纠正。不得从待验文件反向制作批准依据。检查已批准的默认值及其实际声明，逐项跟踪资源和实例键到最终消费字段，特别核对多台 ECS 的网络和镜像绑定。交付说明列出正式参数文件路径及检查结果。
+
+采用变量声明中的默认值时，交付检查加上 `--confirmed-defaults <确认记录目录/confirmed-defaults.json>`。分别记录写入 `terraform.tfvars` 的显式值和客户批准使用的声明默认值。[记录采用的默认值](input-confirmation.md#记录采用的默认值)
