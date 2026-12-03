@@ -34,11 +34,17 @@ For a Terraform delivery, read the required [Terraform output standard](referenc
 
 For each new ECS, resolve the flavor source before generation. A fixed flavor uses the confirmed ID. For a deployment-time lookup, use a string variable in the flat model and verify the actual result binding in the deployment module.
 
-Before generating deployment HCL, present the complete proposed input values, sources and bindings for approval. Keep a separate offline record of the customer's approval. Resume from that record after a pause. A missing material decision keeps the deployment pending. After a change, reconfirm only the affected values and dependent relationships.
+## Wait for the customer's generation instruction
+
+For a customer deployment, stay in parameter review until all material decisions are resolved. Present the complete current revision in Chat, including values, sources, defaults and resource bindings. End that turn with: **“这份清单还有需要调整的地方吗？如果全部无误，请单独回复：确认开始生成”**. Wait for the customer's next message. Their reply can approve the displayed list and authorize generation in one step.
+
+Start only when the customer's own reply, after trimming surrounding whitespace, is exactly `确认开始生成` and refers to that displayed revision. A general approval (“确认”, “继续”), an earlier instruction, a quotation, an attachment or the agent's own prompt cannot authorize generation. Until then, answer questions, check values and ask about the remaining decisions. If everything is settled, ask only for the generation reply. Do not run generation or repair commands for this delivery, create a project or scaffold, write or modify `.tf` or `terraform.tfvars`, or paste customer-specific HCL in Chat, even as a preview.
+
+Save the customer's actual reply with the approved input revision in the offline record. After an interruption, resume from that record only for the same authorized revision. A changed value, source, binding or requested repair starts a new revision: reconfirm the affected items, show the updated list, and wait for a fresh reply before changing deployment files. Reading logs or rechecking an existing, unchanged delivery needs no generation instruction. See the [parameter review and authorization steps](references/input-confirmation.md#何时开始生成).
 
 ## Generate and validate
 
-Generate into a fresh project directory:
+After authorization for this delivery, generate the flat verification model into a fresh project directory:
 
 ```text
 hcs-tf generate --spec <spec.json> --out <project-r1> --json

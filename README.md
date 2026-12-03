@@ -1,6 +1,6 @@
 # HCS Terraform Skill
 
-把华为云 Stack（HCS）的部署需求告诉 AI 助手（Agent），它会和你确认参数，生成带注释的 Terraform 工程，并在离线环境检查。你可以先看图核对，再把工程交给有权限的同事在 HCS 上运行。
+把华为云 Stack（HCS）的部署需求告诉 AI 助手（Agent），它会逐项核对参数并回显完整清单。你单独回复 **确认开始生成** 后，它才会生成带注释的 Terraform 工程并做离线检查。你可以看图核对，再把工程交给有权限的同事在 HCS 上运行。
 
 **第一次用，先看 [从一句需求到交付一个 web 子网](skill/references/first-deployment.md)。** 案例给出了可以直接发给 Agent 的话、真实样例文件和审核用的架构图，也演示了在线执行报错后怎样反馈和收到修订版。准备动手时，先[安装 Skill](#安装-skill)，再[发出第一条需求](#第一次使用)。
 
@@ -10,7 +10,7 @@
 | --- | --- |
 | 用文字描述需求，或交给支持看图的 Agent 一张架构图 | 一份新建与复用清单。区域、连线、网关或镜像来源有歧义时，Agent 当轮询问。已有对象可以由你提供 ID，或在 Provider 支持时按你确认的条件查询。 |
 | 不知道参数怎么填、ID 在哪里找 | Agent 会说明参数用途和应填的内容。可直接选“教我在 HCS 界面查”，按指引找镜像、ECS 规格或 VPC，再回传实际 ID。[参数说明和查找示例](skill/references/parameter-help.md) |
-| 核对参数并同意生成 | 带注释的模块化 Terraform 工程和正式的 `terraform.tfvars`。Agent 对照独立的批准记录核对文件，再沿代码检查值实际传给哪个对象。 |
+| 核对本版清单，单独回复 `确认开始生成` | 带注释的模块化 Terraform 工程和正式的 `terraform.tfvars`。Agent 对照独立的批准记录核对文件，再沿代码检查值实际传给哪个对象。修订工程时重新核对本版清单并授权。 |
 | 判断输入是否合理 | 填完网段或网关就能发现是否填错 VPC、网关是否越界、同一 VPC 内规划的子网是否重叠。Agent 会指出有问题的对象，请你修正并复验。已有 VPC 只提供 ID 时会标出还需核对的网段。[参数合理性示例](skill/references/input-plausibility.md) |
 | 查看离线验证结果 | 静态检查和模拟测试报告，说明哪些资源与连接通过了检查。部署目标为 Terraform **0.12.31**、HCS Provider **2.4.29**。包内 Terraform **1.17.1** 用于离线验证模型，模块化部署工程的检查结果单独列出。 |
 | 审核初版或修改版 | 每次生成或改动脚本、部署参数后，Agent 都会问是否出图。可用 SVG 或 Mermaid 看整体关系，再逐个核对对象的取值。[查看子网示例图](skill/references/confirmed-subnet.svg) |
@@ -80,7 +80,7 @@ export HCS_SKILLS_DIR="${HERMES_HOME:-$HOME/.hermes}/skills"
 
 安装并通过自检后，在一个可写的工作目录启动 Agent，按上表加载 `hcs-terraform`，把下面这句话发给它。
 
-> 使用 hcs-terraform。我要在已有的 VPC 中给 web 新建一个子网。请先问我缺少的信息，整理成参数表让我确认。确认后，请交付部署工程、terraform.tfvars 和离线验证结果。
+> 使用 hcs-terraform。我要在已有的 VPC 中给 web 新建一个子网。请先问我缺少的信息，再把完整参数表发给我核对。
 
 接下来，按你的真实环境回答区域、VPC 来源、网段和网关。刚接触 Terraform 可以跟着[完整对话案例](skill/references/first-deployment.md)做一遍。安装后断网也可以打开 Skill 目录下的 `references/first-deployment.md`。想在终端自己复现生成、验证和修复，再看[命令行练习](docs/tutorial.md)。
 

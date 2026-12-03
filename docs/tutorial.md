@@ -8,7 +8,7 @@
 
 假设客户说“在已有生产 VPC 里给 web 建一个子网”，或者发来只标有 VPC 和 web 的架构图。两种输入都会触发同样的追问：具体复用哪个 VPC？希望提供 ID 还是按已支持的条件查询？在哪个区域？子网用什么 CIDR 和网关？已明确的项目直接记录。若客户只说“网关你看着办”，Agent 可以提出候选并说明依据，等待明确选择。
 
-下面使用虚构教学环境。客户决定提供现有 VPC ID，并明确批准 `training-region`、业务键 `web`、CIDR `10.60.1.0/24`、网关 `10.60.1.1` 和样例中的 VPC ID。Agent 先保存此次答复和批准的 JSON 值，再把它们写入部署目录。可以对照 [独立批准值](../examples/confirmed-subnet/confirmed-inputs.json) 和 [实际交付文件 terraform.tfvars](../examples/confirmed-subnet/deployment/terraform.tfvars)。
+下面使用虚构教学环境。客户决定提供现有 VPC ID，并明确批准 `training-region`、业务键 `web`、CIDR `10.60.1.0/24`、网关 `10.60.1.1` 和样例中的 VPC ID。Agent 回显这版完整清单，等客户单独回复 `确认开始生成`，将答复与这版批准值一起保存，再生成部署目录。可以对照 [独立批准值](../examples/confirmed-subnet/confirmed-inputs.json) 和 [实际交付文件 terraform.tfvars](../examples/confirmed-subnet/deployment/terraform.tfvars)。
 
 安装后，在仓库根目录或其他工作目录中，使用当前平台的包内程序运行以下命令，把尖括号替换为实际路径。这个检查可以直接读取只读 Skill 中的教学工程。
 
