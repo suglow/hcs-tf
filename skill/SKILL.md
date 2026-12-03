@@ -59,9 +59,9 @@ Use the flat project for the mock test and its evidence. The validator adapts it
 
 Write human-readable HCL for every deployment delivery, including a single `.tf` file and a repaired project. Apply the [source comment requirements](references/terraform-output-standard.md#可读性与代码注释) in the Terraform files themselves. Explain resource intent, existing-resource reuse, and non-obvious inputs, keys, or dependencies where they appear. Keep comments and interface descriptions in sync when repairing code.
 
-Every time you first generate or change a customer's Terraform deployment, **ask in Chat in the response presenting that revision** whether to draw its architecture diagram with the actual planned values for their review. This also applies to a changed `terraform.tfvars` or a repair after online feedback. A previous acceptance or decline applies only to that revision. If the customer already requested a diagram for this revision, draw it directly. Follow [deployment diagram review](references/deployment-diagram.md) for the offer, drawing, and customer sign-off.
+After writing the final deployment files for **each authorized revision**, generate its architecture diagram as part of the same delivery. Reopen the modular project's root and child modules and actual `terraform.tfvars`. Trace the resource instances, connections and effective planned values from those files. Redraw even for a tfvars-only change or a repair. The original request diagram, the flat mock project and a previous revision's diagram cannot establish what the current files implement.
 
-Use SVG or Mermaid according to the customer's preference and viewing environment. Show the whole topology first, label each object with its key planned values, and use the same instance keys for any additional detail views. Present a visible diagram or a directly openable offline SVG when Chat cannot render Mermaid.
+Write `ARCHITECTURE.md` in the deployment root. Use the customer's preferred SVG or Mermaid format, choosing directly if unspecified. Include a standalone `ARCHITECTURE.svg` if Chat cannot reliably render the diagram. Open the result and check the revision, resource labels, bindings and displayed values against the final files before marking delivery complete. In the same handoff, show or link the finished diagram and **ask the customer to review it**, without waiting for separate permission to draw. Follow [deployment diagram review](references/deployment-diagram.md) for details and recording feedback.
 
 ## Repair within the agreed bound
 
@@ -114,7 +114,7 @@ Return a compact handoff containing:
 - each repair diagnosis, semantic fingerprint, meaningful-change result, and spec change
 - validation report path, expected/passing test counts, and remaining diagnostics
 - deployment-project formatting, initialization, and static validation results or pending checks
-- delivery ID, resource-address map, operator instructions, and the architecture diagram offer or review outcome for this revision
+- delivery ID, resource-address map, operator instructions, path to this revision's verified diagram, and customer review status (pending until the customer responds)
 - path to the real `terraform.tfvars`, approval revision, input check result and binding review
 - supplied, derived, and unresolved inputs or relationships
 - mock-plan scope and the assets requiring review before real deployment

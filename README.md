@@ -13,7 +13,7 @@
 | 核对本版清单，单独回复 `确认开始生成` | 带注释的模块化 Terraform 工程和正式的 `terraform.tfvars`。Agent 对照独立的批准记录核对文件，再沿代码检查值实际传给哪个对象。修订工程时重新核对本版清单并授权。 |
 | 判断输入是否合理 | 填完网段或网关就能发现是否填错 VPC、网关是否越界、同一 VPC 内规划的子网是否重叠。Agent 会指出有问题的对象，请你修正并复验。已有 VPC 只提供 ID 时会标出还需核对的网段。[参数合理性示例](skill/references/input-plausibility.md) |
 | 查看离线验证结果 | 静态检查和模拟测试报告，说明哪些资源与连接通过了检查。部署目标为 Terraform **0.12.31**、HCS Provider **2.4.29**。包内 Terraform **1.17.1** 用于离线验证模型，模块化部署工程的检查结果单独列出。 |
-| 审核初版或修改版 | 每次生成或改动脚本、部署参数后，Agent 都会问是否出图。可用 SVG 或 Mermaid 看整体关系，再逐个核对对象的取值。[查看子网示例图](skill/references/confirmed-subnet.svg) |
+| 审核初版或修改版 | 每版工程都附 `ARCHITECTURE.md`。Agent 按刚生成的根模块、子模块和正式参数绘图，随工程展示并请你审核。图上可以核对新建或复用的资源、连线和实际规划值。[打开子网示例图](skill/examples/confirmed-subnet/deployment/ARCHITECTURE.svg) |
 | 交给同事部署，或带着错误回来 | 操作员按 `OPERATIONS.md` 人工审核计划和执行。出错时，把交付编号及脱敏日志发回对话，Agent 据此定位原因。涉及代码或参数修复时，会复验并给出新的交付编号。[人工反馈说明](skill/references/online-feedback.md) |
 
 ## 选择 Agent

@@ -57,6 +57,7 @@ application_subnets = {
 | 收到的文件或结果 | 怎么用 |
 | --- | --- |
 | 部署目录中的 `.tf`、`Modules/` 和 `terraform.tfvars` | 给操作员的脚本和正式参数。先看版本、区域和参数，再看模块如何创建对象。 |
+| `ARCHITECTURE.md` | 本版部署架构图。可以在交付回复中直接看，也可以在工程目录打开这份文件。[打开样例审核页](../examples/confirmed-subnet/deployment/ARCHITECTURE.md) |
 | 离线保留的批准记录和参数检查结果 | 批准记录来自你的确认。Agent 用它检查正式文件，再沿代码核对最终使用这些值的资源。[本例的批准记录](../examples/confirmed-subnet/confirmed-inputs.json) |
 | 离线验证工程和报告 | 报告列出静态检查及模拟测试通过数。模块化部署工程的参数、绑定和目标版本检查单独报告，尚待执行的检查也会列出。 |
 | `DEPLOYMENT-MAP.md` 和 `OPERATIONS.md` | 前者把业务名、Terraform 地址和代码位置对上，后者告诉操作员如何人工执行，以及出错后带回哪些记录。 |
@@ -83,13 +84,13 @@ application_subnets = {
 
 ## 4. 看图审核这版工程
 
-Agent 在交付 `web-r1` 的同一条回复中会问“需要我按这版脚本和实际参数画架构图，供你核对吗？”你可以回复“用 SVG，请把 VPC ID、web 的网段和网关标出来”，也可以选 Mermaid。已在本次需求中明确要图时，Agent 会直接画。
+收到 `web-r1` 时，架构图已经随工程生成。Agent 会展示本版图，请你审核。例如：“请核对 web 是否接入了正确的 VPC，网段和网关是否符合预期？”你也可以从部署目录的 `ARCHITECTURE.md` 打开同一张图。
 
-![教学环境中既有 VPC 和 web 子网的关系，以及每个对象的实际参数](confirmed-subnet.svg)
+![教学环境中既有 VPC 和 web 子网的关系，以及每个对象的实际参数](../examples/confirmed-subnet/deployment/ARCHITECTURE.svg)
 
-从 VPC 顺着线找到 `web`。看 VPC 是否标为复用、ID 是否与网络团队提供的一致，再核对 web 的网段和网关。新子网的 ID 要到部署后才会产生。你可以回复“我确认 web-r1 的图符合预期”，也可以指出节点和期望值。想离线放大查看，可以[打开完整 SVG](confirmed-subnet.svg)，也可以[查看同一工程的 Mermaid 图](deployment-diagram.md#随包子网案例)。
+从 VPC 顺着线找到 `web`。看 VPC 是否标为复用、ID 是否与网络团队提供的一致，再核对 web 的网段和网关。新子网的 ID 要到部署后才会产生。你可以回复“我确认 web-r1 的图符合预期”，也可以指出节点和期望值。[打开完整 SVG](../examples/confirmed-subnet/deployment/ARCHITECTURE.svg) · [查看同一工程的 Mermaid 图](deployment-diagram.md#随包子网案例)
 
-如果暂时不需要图，回复“这版不用画”即可。之后哪怕只改了 `terraform.tfvars`，Agent 也会就新版再问一次。
+如果稍后才有时间审核，随时可以打开随这版工程保存的图。审核状态会保留为“待客户审核”。
 
 ## 5. 把工程交给在线操作员
 
@@ -117,6 +118,6 @@ Agent 会先回显 `web-r2` 的完整清单，标出这两处变化。核对无�
 
 > 确认开始生成
 
-收到新编号（例如 `web-r2`）后，打开新版 `terraform.tfvars`，检查 `application_subnets` 中 `web` 的 `cidr` 和 `gateway_ip` 是否同时更新。Agent 会按新的批准记录检查参数、核对子网归属、重跑离线回归，并再次询问是否画图。此时可回复“画新版 SVG，把 web-r1 到 web-r2 的两个变化标出来”。确认新版图后，操作员针对 **web-r2 重新生成计划**并审核，按现场执行结果反馈。
+收到 `web-r2` 后，打开随修订版交付的新图。找到 `web` 节点，核对网段已从 `10.60.1.0/24` 改为 `10.60.2.0/24`，网关已从 `10.60.1.1` 改为 `10.60.2.1`，连线仍指向原 VPC。你可以把图与新版 `terraform.tfvars` 并排审核。确认后，操作员针对 **web-r2 重新生成计划**并审核，按现场执行结果反馈。
 
 如果这次在线执行成功，操作员可以回复“web-r2 的计划新增一个 web 子网，已审核并执行，apply 退出 0。已从输出中取得新子网 ID，并核对归属 VPC 和实际网段”。把这条现场反馈与 `web-r2` 一起留存，便于下一位同事查明最终部署的是哪一版。
