@@ -45,6 +45,8 @@ Use the flat project for the mock test and its evidence. The validator adapts it
 
 Write human-readable HCL for every deployment delivery, including a single `.tf` file and a repaired project. Apply the [source comment requirements](references/terraform-output-standard.md#可读性与代码注释) in the Terraform files themselves. Explain resource intent, existing-resource reuse, and non-obvious inputs, keys, or dependencies where they appear. Keep comments and interface descriptions in sync when repairing code.
 
+Every time you first generate or change a customer's Terraform deployment, **ask in Chat in the response presenting that revision** whether to draw its architecture diagram with the actual planned values for their review. This also applies to a changed `terraform.tfvars` or a repair after online feedback. A previous acceptance or decline applies only to that revision. If the customer already requested a diagram for this revision, draw it directly. Follow [deployment diagram review](references/deployment-diagram.md) for the offer, drawing, and customer sign-off.
+
 ## Repair within the agreed bound
 
 Before the first repair round, record the customer's confirmed values and relationships in a separate acceptance specification. Include explicit inputs such as the allowed ports and source CIDR, tenant variable bindings, and every intended reference, including relationships that the first candidate is known to omit. State the confirmed outcome in `--intent`. Run:
@@ -92,7 +94,7 @@ Return a compact handoff containing:
 - each repair diagnosis, semantic fingerprint, meaningful-change result, and spec change
 - validation report path, expected/passing test counts, and remaining diagnostics
 - deployment-project formatting, initialization, and static validation results or pending checks
-- delivery ID, resource-address map, and operator instructions
+- delivery ID, resource-address map, operator instructions, and the architecture diagram offer or review outcome for this revision
 - path to the real `terraform.tfvars`, approval revision, input check result and binding review
 - supplied, derived, and unresolved inputs or relationships
 - mock-plan scope and the assets requiring review before real deployment

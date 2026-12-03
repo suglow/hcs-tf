@@ -36,6 +36,8 @@ deployment/
 
 保留 `Modules/` 大写和模块目录的准确大小写。以 `source = "./Modules/CreateVpcAndSubnets"` 为例，路径在 Windows 和 Linux 都应能定位到同一模块。
 
+每次生成或更改部署脚本与参数，交付时询问客户是否需要按本版实际配置绘图。客户选择出图时，在本版目录附上 `ARCHITECTURE.md` 并请客户审核。参见[架构图审核流程与示例](deployment-diagram.md)。
+
 用目标 Terraform 的 `fmt` 统一缩进和对齐。
 
 ## 可读性与代码注释
