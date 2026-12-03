@@ -36,7 +36,50 @@ deployment/
 
 保留 `Modules/` 大写和模块目录的准确大小写。以 `source = "./Modules/CreateVpcAndSubnets"` 为例，路径在 Windows 和 Linux 都应能定位到同一模块。
 
-用目标 Terraform 的 `fmt` 统一缩进和对齐。注释说明约束或容易弄错的关联，例如一个输入键如何对应到网络 ID。
+用目标 Terraform 的 `fmt` 统一缩进和对齐。
+
+## 可读性与代码注释
+
+本节适用于交付给用户部署的每个 `.tf` 文件，包括单文件交付和修复后的工程。使用交付对象容易理解的语言，把注释放在相关代码上方，使读者可以就地理解配置。
+
+- 每个文件开头用一句注释说明职责。为每个模块调用和独立资源组说明业务用途。涉及既有资源时，在引入 ID 的变量或引用处写清复用的是哪类资源、ID 由谁提供，以及当前配置会新建什么。
+- 在关键表达式附近解释设计意图。`for_each` 应说明键来自哪里、如何对应其他模块的输入或输出、改键是否会改变资源地址。为复杂转换、跨模块依赖和关键约束补充原因，例如为什么只能把子网接到指定 VPC，或为什么必须保留某个端口范围。
+- 根模块和子模块的每个 `variable` 与 `output` 都应有准确的 `description`。输入写清业务含义，按需注明单位、取值约束和提供方。输出写清用途和映射的键。配置是待提供还是已有默认值，以实际声明为准。
+- 优先解释代码里看不出来的原因和修改影响。简单赋值直接用清楚的名称表达。注释不写真实凭证或客户敏感值。修复或调整代码时同步更新受影响的注释和 `description`。
+
+下面的示例使用操作员提供的既有 VPC ID，只在该 VPC 中创建应用子网。
+
+```hcl
+# 管理现有 VPC 中的应用子网，并提供子网 ID 供后续模块使用。
+variable "existing_vpc_id" {
+  description = "部署人员提供的现有 VPC ID。应用子网将在该 VPC 中创建。"
+  type        = string
+}
+
+variable "application_subnets" {
+  description = "按稳定的业务名称列出应用子网，提供各自的 CIDR 和网关 IP。"
+  type = map(object({
+    cidr       = string
+    gateway_ip = string
+  }))
+}
+
+# 只创建应用子网，沿用已确认的 VPC。
+resource "hcs_vpc_subnet" "application" {
+  # 键用于子网名称和 Terraform 资源地址。更名会改变资源地址。
+  for_each = var.application_subnets
+
+  name       = each.key
+  cidr       = each.value.cidr
+  gateway_ip = each.value.gateway_ip
+  vpc_id     = var.existing_vpc_id
+}
+
+output "subnet_infos" {
+  description = "按应用子网名称索引的子网 ID，供 ECS 等模块按同名键查找。"
+  value       = { for name, subnet in hcs_vpc_subnet.application : name => { id = subnet.id } }
+}
+```
 
 ## 资源与连接
 
@@ -49,11 +92,11 @@ deployment/
 
 ### 资源定位表
 
-用实际项目中的地址替换下面的示例。批量资源同时注明实例键如何得到。既有资源记录参数名和使用位置。
+如果把前面的子网示例放进 `CreateVpcAndSubnets` 模块，可以按下表定位。实际交付使用工程里的地址、实例键和输入。既有资源记录参数名和使用位置。
 
 | 业务资源 | Terraform 地址 | 代码位置 | 输入与依赖 |
 | --- | --- | --- | --- |
-| 应用子网 | `module.CreateVpcAndSubnets.hcs_vpc_subnet.this["application"]` | `Modules/CreateVpcAndSubnets/main.tf` | `var.subnets["application"]`，依赖 `edge` VPC |
+| 应用子网 | `module.CreateVpcAndSubnets.hcs_vpc_subnet.application["application"]` | `Modules/CreateVpcAndSubnets/main.tf` | 实例键来自 `var.application_subnets["application"]`，VPC 通过 `var.existing_vpc_id` 复用。 |
 
 每次重新交付分配新的交付编号，并记录对应的原编号、代码变更和离线验证 run ID，便于匹配后续日志。
 
@@ -78,5 +121,6 @@ terraform {
 ## 交付检查
 
 1. 对照确认模型检查根目录、模块接口、资源集合、输入参数和跨模块引用。逐项核对部署工程与已验证模型中相应的资源关系。
-2. 保留 `hcs-tf` 生成的扁平验证工程、断言和报告。它的离线 mock 结果对应扁平工程。模块调用、根 Provider 配置和 `tfvars` 需要在部署工程中单独核验。
-3. 若已有客户批准的目标 Terraform 和固定 HCS 本地插件，对模块化部署目录执行格式检查、本地初始化和静态校验，并记录结果。Terraform 0.12.31 使用 `terraform fmt -check -recursive`、`terraform init -backend=false -input=false -plugin-dir=<本地插件目录>`、`terraform validate -json`。缺少目标运行时或模块静态检查证据时，列出具体待验项。真实计划和部署单独授权。
+2. 逐个打开交付的 `.tf` 文件。仅看代码与注释，应能说明文件和模块负责什么、哪些资源会新建或复用、关键输入从哪里来，以及键或依赖变更会影响什么。补齐缺失说明并修正与代码不符的注释和 `description`。
+3. 保留 `hcs-tf` 生成的扁平验证工程、断言和报告。它的离线 mock 结果对应扁平工程。模块调用、根 Provider 配置和 `tfvars` 需要在部署工程中单独核验。
+4. 若已有客户批准的目标 Terraform 和固定 HCS 本地插件，对模块化部署目录执行格式检查、本地初始化和静态校验，并记录结果。Terraform 0.12.31 使用 `terraform fmt -check -recursive`、`terraform init -backend=false -input=false -plugin-dir=<本地插件目录>`、`terraform validate -json`。缺少目标运行时或模块静态检查证据时，列出具体待验项。真实计划和部署单独授权。

@@ -47,6 +47,8 @@ Keep the JSON stdout, `generation-report.json`, validation report, and stage out
 
 Use the flat project for the mock test and its evidence. The validator adapts its Terraform and Provider declaration in a temporary copy for bundled Terraform 1.17.1. Build the separate modular deployment project from the confirmed model and preserve the resource set, values, and relationships. Use Terraform 0.12.31 and HCS Provider 2.4.29 unless the customer confirms another target. Report checks for each project separately.
 
+Write human-readable HCL for every deployment delivery, including a single `.tf` file and a repaired project. Apply the [source comment requirements](references/terraform-output-standard.md#可读性与代码注释) in the Terraform files themselves. Explain resource intent, existing-resource reuse, and non-obvious inputs, keys, or dependencies where they appear. Keep comments and interface descriptions in sync when repairing code.
+
 ## Repair within the agreed bound
 
 Before the first repair round, record the customer's confirmed values and relationships in a separate acceptance specification. Include explicit inputs such as the allowed ports and source CIDR, tenant variable bindings, and every intended reference, including relationships that the first candidate is known to omit. State the confirmed outcome in `--intent`. Run:
@@ -76,6 +78,8 @@ Flat-project repair is complete only when `status=passed`, the full validation p
 ## Deliver
 
 Deliver the modular project with the root files, local modules, and input example specified by the [Terraform output standard](references/terraform-output-standard.md). Keep the flat verification project and its evidence separately accessible. Check required inputs, stable keys, and module connections before handoff.
+
+Before handoff, review each delivered `.tf` file for useful comments and verify that variable and output descriptions match the code. Fix missing or stale explanations before marking the delivery complete.
 
 Include `DEPLOYMENT-MAP.md` and a self-contained `OPERATIONS.md` for the human operator. The latter uses only native Terraform and the operating system shell and tells the operator what reviewed files to return through Chat.
 
