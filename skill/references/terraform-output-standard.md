@@ -11,7 +11,7 @@ deployment/
 ├── main.tf
 ├── variables.tf
 ├── outputs.tf
-├── terraform.tfvars.example
+├── terraform.tfvars             # 正式交付，按客户批准的值生成
 ├── DEPLOYMENT-MAP.md
 ├── OPERATIONS.md
 └── Modules/
@@ -30,9 +30,9 @@ deployment/
 | 根与子模块 `variables.tf` | 使用 `snake_case`，声明输入类型和用途。重复对象按需要用 `list(object(...))` 或 `map(object(...))`。同一字段传入子模块时保持类型一致。 |
 | 根与子模块 `outputs.tf` | 用 `*_infos` 导出调用方需要的 ID、名称和关联属性。批量资源按稳定键返回映射。根模块只转交部署人员或其他工程需要的输出。 |
 | `Modules/<Name>/main.tf` | 按职责定义 HCS 资源及本模块内的依赖。模块名和调用名保持一致，沿用 `CreateVpcAndSubnets`、`CreateSecgroupAndRule`、`CreateECS` 等 `Create…` 命名。 |
-| `terraform.tfvars.example` | 说明环境输入及其结构。用户确认可交付的非敏感值可集中放到 `terraform.tfvars`。缺失的区域、网段和既有资源 ID 列在交付说明中，凭证由部署方注入。 |
+| `terraform.tfvars` | 正式交付件。按网络、计算等业务分组，用注释说明实例与用途。逐项写入客户批准的根变量赋值，保留集合键、类型和层级。如经确认无需显式赋值，仍交付含原因注释的文件。可另附教学用 `terraform.tfvars.example`。 |
 | `DEPLOYMENT-MAP.md` | 记录交付编号、确认规格版本、目标版本及验证 run ID。用表格把业务资源、Terraform 地址、代码位置、关键输入来源和依赖对应起来。 |
-| `OPERATIONS.md` | 写明工作目录、初始化方式、参数准备、计划审核和执行阶段的反馈采集方法。根据目标平台带上 [人工采集命令](online-feedback.md) 的相关内容，使操作员可直接从交付物查阅。 |
+| `OPERATIONS.md` | 写明工作目录、初始化方式、正式参数文件和批准版本、计划审核及反馈采集方法。提醒操作员核对额外的 `-var`、`-var-file` 和影响缺省值的 `TF_VAR_*`，变更输入后重新确认和检查。按平台带上 [人工采集命令](online-feedback.md)。 |
 
 保留 `Modules/` 大写和模块目录的准确大小写。以 `source = "./Modules/CreateVpcAndSubnets"` 为例，路径在 Windows 和 Linux 都应能定位到同一模块。
 
@@ -124,3 +124,4 @@ terraform {
 2. 逐个打开交付的 `.tf` 文件。仅看代码与注释，应能说明文件和模块负责什么、哪些资源会新建或复用、关键输入从哪里来，以及键或依赖变更会影响什么。补齐缺失说明并修正与代码不符的注释和 `description`。
 3. 保留 `hcs-tf` 生成的扁平验证工程、断言和报告。它的离线 mock 结果对应扁平工程。模块调用、根 Provider 配置和 `tfvars` 需要在部署工程中单独核验。
 4. 若已有客户批准的目标 Terraform 和固定 HCS 本地插件，对模块化部署目录执行格式检查、本地初始化和静态校验，并记录结果。Terraform 0.12.31 使用 `terraform fmt -check -recursive`、`terraform init -backend=false -input=false -plugin-dir=<本地插件目录>`、`terraform validate -json`。缺少目标运行时或模块静态检查证据时，列出具体待验项。真实计划和部署单独授权。
+5. 以客户先前批准的独立 JSON 为依据，运行 `hcs-tf inputs check --project <部署根目录> --confirmed <确认记录目录/confirmed-inputs.json> --json`。检查实际 `terraform.tfvars`；失败时定位到对应参数，查看原始确认记录并纠正。不得从待验文件反向制作批准依据。检查已批准的默认值及其实际声明，逐项跟踪资源和实例键到最终消费字段，特别核对多台 ECS 的网络和镜像绑定。交付说明列出正式参数文件路径及检查结果。

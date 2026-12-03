@@ -80,6 +80,9 @@ func run(args []string, out io.Writer) int {
 }
 
 func runWithExecutable(args []string, out io.Writer, executable string) int {
+	if len(args) > 0 && args[0] == "inputs" {
+		return runInputs(args[1:], out)
+	}
 	if len(args) > 0 && args[0] == "catalog" {
 		return runCatalogWithExecutable(args[1:], out, executable)
 	}
@@ -95,7 +98,7 @@ func runWithExecutable(args []string, out io.Writer, executable string) int {
 	result := report{SchemaVersion: 1, Status: "failed", Stage: "usage"}
 	defer func() { json.NewEncoder(out).Encode(result) }()
 	if len(args) == 0 || (args[0] != "doctor" && args[0] != "validate") {
-		result.Detail = "expected doctor, validate, generate, repair, catalog or version"
+		result.Detail = "expected doctor, validate, generate, repair, catalog, inputs or version"
 		return 2
 	}
 	flags := flag.NewFlagSet(args[0], flag.ContinueOnError)

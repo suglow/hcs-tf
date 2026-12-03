@@ -1,0 +1,10 @@
+{
+  "region": "training-region",
+  "existing_vpc_id": "11111111-2222-4333-8444-555555555555",
+  "application_subnets": {
+    "web": {
+      "cidr": "10.60.1.0/24",
+      "gateway_ip": "10.60.1.1"
+    }
+  }
+}

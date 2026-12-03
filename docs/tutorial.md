@@ -2,6 +2,24 @@
 
 这份教程使用 Git 仓库内的 HCS Terraform Skill，适合初次使用的客户和工程师。四个案例依次练习从需求生成网络工程、从架构图建模、在既有 VPC 中新建子网，以及修复连错 VPC 的工程。可以把各案例的需求交给 Agent，也可以在终端复现已有样例。
 
+## 正式交付一份确认过的参数文件
+
+假设客户说“在已有生产 VPC 里给 web 建一个子网”，或者发来只标有 VPC 和 web 的架构图。两种输入都会触发同样的追问：具体复用哪个 VPC？希望提供 ID 还是按已支持的条件查询？在哪个区域？子网用什么 CIDR 和网关？已明确的项目直接记录。若客户只说“网关你看着办”，Agent 可以提出候选并说明依据，等待明确选择。
+
+下面使用虚构教学环境。客户决定提供现有 VPC ID，并明确批准 `training-region`、业务键 `web`、CIDR `10.60.1.0/24`、网关 `10.60.1.1` 和样例中的 VPC ID。Agent 先保存此次答复和批准的 JSON 值，再把它们写入部署目录。可以对照 [独立批准值](../examples/confirmed-subnet/confirmed-inputs.json) 和 [实际交付文件 terraform.tfvars](../examples/confirmed-subnet/deployment/terraform.tfvars)。
+
+安装后，在仓库根目录或其他工作目录中，使用当前平台的包内程序运行以下命令，把尖括号替换为实际路径。这个检查可以直接读取只读 Skill 中的教学工程。
+
+```text
+hcs-tf inputs check --project <Skill目录>/examples/confirmed-subnet/deployment --confirmed <Skill目录>/examples/confirmed-subnet/confirmed-inputs.json --json
+```
+
+退出码 0 且 `status=passed` 表示正式文件与批准记录的赋值一致。另打开根模块与子模块的 `main.tf`，沿 `application_subnets["web"]` 查看网段和网关如何进入对应的子网，核对 VPC ID。想观察失败，可将部署目录复制到自己的工作目录，仅更改副本中参数文件的网关。再次执行检查时，把 `--project` 改为副本路径，`--confirmed` 仍指向原批准记录。实际客户交付时，批准记录来自客户答复，教学值只用于本例。
+
+下文四个 CLI 案例演示扁平工程的生成、模拟测试和修复。对正式交付，还需按上述流程确认真实输入、生成部署目录并核对参数文件。
+
+多台 ECS 共用一个模块时，用客户确认的业务键逐台核对。例如客户确认 web 接应用子网、ops 接管理子网，即使两个子网 ID 都通过了文件检查，也要在部署工程的离线 mock 计划中按 ECS 资源地址核对实际的 `network.uuid`。
+
 ## 开始前
 
 先获取仓库的 `main` 分支。按 [README 中对应 Agent 的命令安装 Skill](../README.md#安装-skill)，或把仓库内 `skill/SKILL.md` 的绝对路径告诉能够读取文件并执行本地命令的 Agent。让 Agent 把工程和报告保存到 Skill 目录之外。
@@ -298,7 +316,7 @@ hcs-tf repair run --session case4-session --spec "$pkg/examples/spec-v1-vpc-subn
 
 ## 交付给部署人员
 
-- 交付 spec、生成工程、Provider 锁、mock 测试、验证报告和 `run_id`。做过修复时同时交付 `handoff.json` 及其引用的证据。
-- 明确哪些资源由本工程新建，哪些引用已有 ID。注明待客户填写的变量和需要人工核对的租户、网络和安全组条件。
-- `main.tf` 面向 Terraform 0.12.31。部署人员使用经批准的 0.12.31，将包内当前平台的 HCS Provider 2.4.29 ZIP 解压到本地插件目录，再运行 `terraform init -plugin-dir=<本地插件目录>`。随工程提供的 `mock.tftest.hcl` 和锁文件用于 Skill 的离线验证。
+- 给部署人员转交模块化部署目录、资源定位表和人工运行说明。离线侧另行保存 spec、扁平验证工程、Provider 锁、mock 测试、报告及 `run_id`。做过修复时保留 `handoff.json` 及其引用的证据。
+- 对照客户确认记录核对新建资源、既有资源 ID 或查询条件。正式交付附根目录的 `terraform.tfvars` 和检查结果。模拟练习中仍未确认的真实部署输入，应先询问客户。
+- 部署工程面向 Terraform 0.12.31。部署人员使用经批准的 0.12.31，将当前平台的 HCS Provider 2.4.29 ZIP 解压到本地插件目录，再运行 `terraform init -plugin-dir=<本地插件目录>`。
 - `mock plan` 通过表示配置和断言在离线环境通过。获准进入部署阶段后，由部署人员在正确租户和 state 中运行并审阅真实 `terraform plan`，核对新建、修改、替换和删除，再决定是否执行 `apply`。

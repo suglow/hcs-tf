@@ -13,7 +13,7 @@ When a user attaches Terraform execution results or logs in Chat, start with [on
 ## Establish the package
 
 1. Use the directory containing this `SKILL.md` as the skill root. Select the binary for the environment that actually runs commands. Use `bin/windows_amd64/hcs-tf.exe` on Windows or `bin/linux_amd64/hcs-tf` on Linux and WSL. Invoke it by its absolute path in all commands below. Resolve `references/` and `examples/` from the same skill root.
-2. Run `version --json` and `doctor --json`. Continue only when both exit codes are 0. Record the reported CLI version and platform. If the executable, runtime, or integrity check is missing, stop and report the precise path or component.
+2. Run `version --json` and `doctor --json` before executable generation and validation. Continue those steps when both exit codes are 0. Report the precise missing component if the check fails. Start clarifying the customer's inputs as soon as you read the request, including while runtime checks are pending.
 3. Use `--bundle <package-root>` only when deliberately running a development build outside the package, such as `dist/windows_amd64/hcs-tf.exe`. An explicit value always overrides executable-based discovery.
 
 Do not install Terraform, the Provider, Go, Python, Docker, or credentials. Keep all generated projects and reports outside a read-only package directory.
@@ -73,7 +73,11 @@ Flat-project repair is complete only when `status=passed`, the full validation p
 
 ## Deliver
 
-Deliver the modular project with the root files, local modules, and input example specified by the [Terraform output standard](references/terraform-output-standard.md). Keep the flat verification project and its evidence separately accessible. Check required inputs, stable keys, and module connections before handoff.
+Write the actual `terraform.tfvars` in the deployment project root from the approved input record. Include only the confirmed literal root assignments. Write a comment-only file if the approved set is empty. Keep the separate `confirmed-inputs.json` snapshot in the offline evidence directory. An example file cannot satisfy this handoff.
+
+Run the packaged `hcs-tf inputs check --project <deployment-root> --confirmed <offline-evidence/confirmed-inputs.json> --json`. Require exit 0 and `status=passed` before handoff. Trace each approved instance key from the root input through module arguments to its actual consumer; record the result alongside the check. An equal value file cannot establish that a module uses the intended variable. Repeat both checks on the repaired delivery.
+
+Deliver the modular project and root files specified by the [Terraform output standard](references/terraform-output-standard.md). Keep the flat mock project and its evidence separate from the deployment directory.
 
 Before handoff, review each delivered `.tf` file for useful comments and verify that variable and output descriptions match the code. Fix missing or stale explanations before marking the delivery complete.
 
@@ -89,6 +93,7 @@ Return a compact handoff containing:
 - validation report path, expected/passing test counts, and remaining diagnostics
 - deployment-project formatting, initialization, and static validation results or pending checks
 - delivery ID, resource-address map, and operator instructions
+- path to the real `terraform.tfvars`, approval revision, input check result and binding review
 - supplied, derived, and unresolved inputs or relationships
 - mock-plan scope and the assets requiring review before real deployment
 
