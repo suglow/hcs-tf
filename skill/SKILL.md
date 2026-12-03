@@ -24,6 +24,8 @@ Do not install Terraform, the Provider, Go, Python, Docker, or credentials. Keep
 
 For architecture diagrams, natural language and mixed requests, follow the [input confirmation workflow](references/input-confirmation.md). Ask the customer in the same turn when you encounter a material missing value, unclear relationship or conflict. Record explicit facts once. Group related questions and continue independent catalog work. A placeholder variable, example value or mock value cannot resolve an open decision.
 
+As soon as a user supplies or changes a value, follow the [input plausibility checks](references/input-plausibility.md). Run the packaged `inputs network` on the known IPv4 values for each actual VPC binding before requesting approval. Check other inputs against their consuming fields, protocol, units and confirmed relationships. Point out each concrete conflict in Chat and ask for a corrected value or binding. Keep affected work pending until it is corrected. Distinguish facts that require the operator to check the target tenant.
+
 Use `catalog show <type> --json` to verify resource fields. For an existing tenant resource, confirm whether the customer will supply its ID or have Terraform query it. Verify the chosen query with `catalog show <type> --kind data-source --json` and ask for conditions that identify the intended instance. For resources created together, confirm the instance and reference its output. Obtain explicit agreement on defaults and derivations. Read [the spec v1 reference](references/spec-v1.md) when constructing or repairing a spec.
 
 For a Terraform delivery, read the required [Terraform output standard](references/terraform-output-standard.md) before designing the project. Confirm which resources to create or reuse, which values belong in deployment inputs, and any customer-specific Terraform or Provider installation requirements.
@@ -82,6 +84,8 @@ Flat-project repair is complete only when `status=passed`, the full validation p
 Write the actual `terraform.tfvars` in the deployment project root from the approved input record. Include only the confirmed literal root assignments. Write a comment-only file if the approved set is empty. Keep the separate `confirmed-inputs.json` snapshot in the offline evidence directory. An example file cannot satisfy this handoff.
 
 Run the packaged `hcs-tf inputs check --project <deployment-root> --confirmed <offline-evidence/confirmed-inputs.json> --json`. Require exit 0 and `status=passed` before handoff. Trace each approved instance key from the root input through module arguments to its actual consumer; record the result alongside the check. An equal value file cannot establish that a module uses the intended variable. Repeat both checks on the repaired delivery.
+
+Inspect all network `issues` and `pending` entries. Recheck the effective values at the resource for custom names, derived gateways, defaults and secondary ranges using the same network review. Record what was verified, the affected instance and any outstanding site check in the handoff and operator instructions.
 
 Deliver the modular project and root files specified by the [Terraform output standard](references/terraform-output-standard.md). Keep the flat mock project and its evidence separate from the deployment directory.
 

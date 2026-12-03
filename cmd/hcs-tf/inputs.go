@@ -19,6 +19,7 @@ import (
 )
 
 type inputCheckReport struct {
+	networkReview
 	SchemaVersion int    `json:"schema_version"`
 	Status        string `json:"status"`
 	Stage         string `json:"stage"`
@@ -28,6 +29,9 @@ type inputCheckReport struct {
 }
 
 func runInputs(args []string, out io.Writer) int {
+	if len(args) > 0 && args[0] == "network" {
+		return runNetworkReview(args[1:], out)
+	}
 	result := inputCheckReport{SchemaVersion: 1, Status: "failed", Stage: "usage", Reason: "invalid_arguments"}
 	defer func() { json.NewEncoder(out).Encode(result) }()
 	flags := flag.NewFlagSet("inputs check", flag.ContinueOnError)
@@ -39,7 +43,7 @@ func runInputs(args []string, out io.Writer) int {
 		return 2
 	}
 	result.Stage = "inputs"
-	result.Checked, result.Reason, result.Variable = checkProjectInputs(*project, *confirmed)
+	result.Checked, result.Reason, result.Variable = checkProjectInputs(*project, *confirmed, &result.networkReview)
 	switch result.Reason {
 	case "":
 		result.Status = "passed"
@@ -54,9 +58,10 @@ func runInputs(args []string, out io.Writer) int {
 type rootInput struct {
 	constraint cty.Type
 	required   bool
+	fallback   cty.Value
 }
 
-func checkProjectInputs(project, confirmed string) (checked int, reason, variable string) {
+func checkProjectInputs(project, confirmed string, review *networkReview) (checked int, reason, variable string) {
 	entries, err := os.ReadDir(project)
 	if err != nil {
 		return 0, "unreadable_project", ""
@@ -98,19 +103,14 @@ func checkProjectInputs(project, confirmed string) (checked int, reason, variabl
 	if os.SameFile(actualInfo, confirmedInfo) {
 		return 0, "invalid_confirmed", ""
 	}
-	raw, err := os.ReadFile(confirmed)
+	approved, err := readInputObject(confirmed)
 	if err != nil {
-		return 0, "unreadable_confirmed", ""
-	}
-	expr, diags := hcljson.ParseExpression(raw, confirmed)
-	if diags.HasErrors() || !json.Valid(raw) {
+		if _, ok := err.(*os.PathError); ok {
+			return 0, "unreadable_confirmed", ""
+		}
 		return 0, "invalid_confirmed", ""
 	}
-	expected, diags := expr.Value(nil)
-	if diags.HasErrors() || !expected.Type().IsObjectType() {
-		return 0, "invalid_confirmed", ""
-	}
-	raw, err = os.ReadFile(path)
+	raw, err := os.ReadFile(path)
 	if err != nil {
 		return 0, "unreadable_tfvars", ""
 	}
@@ -122,7 +122,6 @@ func checkProjectInputs(project, confirmed string) (checked int, reason, variabl
 	if diags.HasErrors() {
 		return 0, "invalid_tfvars", ""
 	}
-	approved := expected.AsValueMap()
 	for _, name := range slices.Sorted(maps.Keys(approved)) {
 		if _, declared := decls[name]; !declared {
 			return 0, "undeclared_variable", ""
@@ -160,6 +159,13 @@ func checkProjectInputs(project, confirmed string) (checked int, reason, variabl
 		if decls[name].required && actual[name] == nil {
 			return 0, "missing_required", name
 		}
+		if actual[name] == nil && decls[name].fallback != cty.NilVal {
+			approved[name] = decls[name].fallback
+		}
+	}
+	review.inspect(approved)
+	if len(review.Issues) > 0 {
+		return len(actual), "invalid_network", review.Issues[0].Path
 	}
 	return len(actual), "", ""
 }
@@ -201,6 +207,7 @@ func readRootInputs(path string, decls map[string]rootInput) string {
 			return "invalid_declaration"
 		}
 		fallback := body.Attributes["default"]
+		defaultValue := cty.NilVal
 		if fallback != nil {
 			value, diags := fallback.Expr.Value(nil)
 			if diags.HasErrors() {
@@ -209,8 +216,9 @@ func readRootInputs(path string, decls map[string]rootInput) string {
 			if _, err := convert.Convert(value, ty); err != nil {
 				return "invalid_declaration"
 			}
+			defaultValue = value
 		}
-		decls[name] = rootInput{ty, fallback == nil}
+		decls[name] = rootInput{constraint: ty, required: fallback == nil, fallback: defaultValue}
 	}
 	return ""
 }
