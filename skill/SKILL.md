@@ -20,17 +20,13 @@ Do not install Terraform, the Provider, Go, Python, Docker, or credentials. Keep
 
 ## Model the request
 
-Use `catalog show <type> --json` before relying on a resource name or field. Record each relationship and input as one of:
+For architecture diagrams, natural language and mixed requests, follow the [input confirmation workflow](references/input-confirmation.md). Ask the customer in the same turn when you encounter a material missing value, unclear relationship or conflict. Record explicit facts once. Group related questions and continue independent catalog work. A placeholder variable, example value or mock value cannot resolve an open decision.
 
-- supplied by the customer
-- derived from supplied requirements
-- unknown and requiring confirmation
-
-Use `$var` for images, flavors, availability zones, and other tenant-specific values the customer has not fixed. Use `$ref` only for an intended resource-ID relationship. Read [the spec v1 reference](references/spec-v1.md) when constructing or repairing a spec.
+Use `catalog show <type> --json` to verify resource fields. For an existing tenant resource, confirm whether the customer will supply its ID or have Terraform query it. Verify the chosen query with `catalog show <type> --kind data-source --json` and ask for conditions that identify the intended instance. For resources created together, confirm the instance and reference its output. Obtain explicit agreement on defaults and derivations. Read [the spec v1 reference](references/spec-v1.md) when constructing or repairing a spec.
 
 For a Terraform delivery, read the required [Terraform output standard](references/terraform-output-standard.md) before designing the project. Confirm which resources to create or reuse, which values belong in deployment inputs, and any customer-specific Terraform or Provider installation requirements.
 
-Ask a concise question when a resource relationship or required tenant input cannot be derived. Continue with independent catalog inspection while waiting.
+Before generating deployment HCL, present the complete proposed input values, sources and bindings for approval. Keep a separate offline record of the customer's approval. Resume from that record after a pause. A missing material decision keeps the deployment pending. After a change, reconfirm only the affected values and dependent relationships.
 
 ## Generate and validate
 

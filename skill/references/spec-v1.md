@@ -77,9 +77,9 @@ Generated tests use the default HCS `mock_provider`, `command = plan`, and per-r
 
 ## Suggested input questions
 
-Ask only when the value is material and absent:
+Use the [input confirmation workflow](input-confirmation.md) before building a deployment spec. A mock variable represents a test input. The customer's choice determines where the real deployment obtains the value.
 
-- Should a referenced network, security group, subnet, image, flavor, or resource be managed or supplied as an existing ID?
+- Is the referenced resource created here, supplied by its existing ID, or selected by a supported data source using confirmed filters?
 - Which subnet should each ECS instance use?
 - Which security groups should each ECS instance join?
 - Are image, flavor, availability zone, disk, and CIDR values fixed or tenant inputs?
