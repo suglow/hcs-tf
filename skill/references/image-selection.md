@@ -1,5 +1,7 @@
 # ECS 启动镜像的来源与选择
 
+提问时先解释 `image_id` 决定这台 ECS 从哪个镜像启动，并主动提供“教我在 HCS 界面查镜像 ID”。客户选择后，按[参数查询指引](parameter-help.md)带他定位镜像，收到并确认 ID 后走下方固定值流程。
+
 先确认这台 ECS 的启动镜像通过哪种方式取得：由客户给出目标环境的固定镜像 ID，或由部署工程在目标区域和项目中查询 IMS。选择查询时，记录客户批准的筛选字段、实际值以及“恰好匹配一个镜像”的要求。生成部署文件前回显所选方式和参数，保存客户批准的快照。将选择记录到交付的 `DEPLOYMENT-MAP.md`，并在 `OPERATIONS.md` 写明对应的输入和失败处理办法。
 
 以下片段以 Terraform 0.12.31 和 HCS Provider 2.4.29 为目标。先运行 `hcs-tf catalog show hcs_ims_images --kind data-source --json` 和 `hcs-tf catalog show hcs_ecs_compute_instance --json` 核对字段。`hcs_ims_images` 的查询结果在 `images` 列表中，每个元素的 `id` 才能供 ECS 启动。顶层 `data.hcs_ims_images.selected.id` 是整个查询的标识。
