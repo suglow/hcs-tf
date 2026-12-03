@@ -69,6 +69,8 @@
 
 Supported variable types are `string`, `number`, `bool`, `list(string)`, `set(string)`, and `map(string)`.
 
+For an ECS image lookup, the flat model can use a synthetic `$var` in offline tests. Build the actual IMS query and the ECS binding in the deployment module from the customer's confirmed filters. Test the actual binding and match count as described in [ECS image selection](image-selection.md); a passing flat mock alone covers only its input binding.
+
 ## Validation limits
 
 The generator rejects unknown or computed-only attributes, missing required attributes, unknown blocks, missing required blocks, duplicate logical IDs, dangling references, malformed expressions, and unknown variables. Terraform `validate` and mock plan run after generation for Provider-level rules.
