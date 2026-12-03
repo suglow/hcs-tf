@@ -12,6 +12,8 @@ deployment/
 ├── variables.tf
 ├── outputs.tf
 ├── terraform.tfvars.example
+├── DEPLOYMENT-MAP.md
+├── OPERATIONS.md
 └── Modules/
     └── CreateVpcAndSubnets/
         ├── versions.tf
@@ -29,6 +31,8 @@ deployment/
 | 根与子模块 `outputs.tf` | 用 `*_infos` 导出调用方需要的 ID、名称和关联属性。批量资源按稳定键返回映射。根模块只转交部署人员或其他工程需要的输出。 |
 | `Modules/<Name>/main.tf` | 按职责定义 HCS 资源及本模块内的依赖。模块名和调用名保持一致，沿用 `CreateVpcAndSubnets`、`CreateSecgroupAndRule`、`CreateECS` 等 `Create…` 命名。 |
 | `terraform.tfvars.example` | 说明环境输入及其结构。用户确认可交付的非敏感值可集中放到 `terraform.tfvars`。缺失的区域、网段和既有资源 ID 列在交付说明中，凭证由部署方注入。 |
+| `DEPLOYMENT-MAP.md` | 记录交付编号、确认规格版本、目标版本及验证 run ID。用表格把业务资源、Terraform 地址、代码位置、关键输入来源和依赖对应起来。 |
+| `OPERATIONS.md` | 写明工作目录、初始化方式、参数准备、计划审核和执行阶段的反馈采集方法。根据目标平台带上 [人工采集命令](online-feedback.md) 的相关内容，使操作员可直接从交付物查阅。 |
 
 保留 `Modules/` 大写和模块目录的准确大小写。以 `source = "./Modules/CreateVpcAndSubnets"` 为例，路径在 Windows 和 Linux 都应能定位到同一模块。
 
@@ -40,6 +44,18 @@ deployment/
 - 嵌套输入可用 `locals` 和 `flatten` 整理，保留父资源键。必要时在根模块用 `merge` 补入从模块输出得到的 ID。比如用 `module.CreateVpcAndSubnets.vpc_subnet_infos[subnet_key].id` 查找明确指定的子网。核对键存在且只有一个对应资源。
 - 用资源属性或模块输出表达依赖。已存在的网络、子网、安全组或其他资源使用已确认的 ID 输入。未确认的连接应在生成前澄清。
 - 保留客户指定的参数和关联。例如只有客户确认网关采用网段第一个可用地址时，才用 `cidrhost(cidr, 1)` 推导。清楚标明新建资源与引用既有资源，避免从示例继承多余模块或规则。
+- 局部值按含义命名。把跨模块的键转换集中在根模块 `locals`，保留 `for_each` 的业务键并在资源定位表里写明实例地址。对必须找到的 ID 使用明确的索引，避免通过空字符串或默认对象掩盖缺失关系。
+- 参数说明写清单位、允许值和是否必填。在目标 Terraform 支持时用合适的输入检查提前发现配置问题。为 Terraform 0.12.31 的交付在文档中列出核对项，例如子网网段、引用键和端口范围。只在输出中提供交接所需的非敏感值。
+
+### 资源定位表
+
+用实际项目中的地址替换下面的示例。批量资源同时注明实例键如何得到。既有资源记录参数名和使用位置。
+
+| 业务资源 | Terraform 地址 | 代码位置 | 输入与依赖 |
+| --- | --- | --- | --- |
+| 应用子网 | `module.CreateVpcAndSubnets.hcs_vpc_subnet.this["application"]` | `Modules/CreateVpcAndSubnets/main.tf` | `var.subnets["application"]`，依赖 `edge` VPC |
+
+每次重新交付分配新的交付编号，并记录对应的原编号、代码变更和离线验证 run ID，便于匹配后续日志。
 
 ## 版本和环境值
 

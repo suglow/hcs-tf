@@ -11,6 +11,7 @@
 | [架构与技术栈](architecture.md) | 自包含方案、Go CLI 的职责、组件依赖与运行边界 |
 | [资源目录与工程生成](catalog-and-generation.md) | Schema 来源、spec v1、HCL 生成及关联断言 |
 | [离线验证与修复](validation-and-repair.md) | 镜像、双平台锁、mock plan、诊断与会话恢复 |
+| [人工执行与离线故障诊断](../skill/references/online-feedback.md) | 原生 Shell 日志采集、Chat 反馈、代码修复与重新交付 |
 | [构建、分发与验收](build-and-acceptance.md) | 开发与构建入口、包内布局、完整性和 M4 验收依据 |
 
 ## 使用与维护

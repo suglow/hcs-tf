@@ -1,12 +1,14 @@
 ---
 name: hcs-terraform
-description: Use when an agent must turn HCS requirements or a v1 specification into Terraform and verify it offline with the self-contained HCS Provider 2.4.29 Skill package, especially when no Terraform, Provider, Go, Python, Docker, or HCS credentials are installed.
+description: Generate and verify HCS Terraform offline, prepare a human deployment handoff, and diagnose manually returned Terraform results or logs in Chat. Use for HCS requirements, v1 specs, offline mock validation, and repairs after an execution failure. Includes HCS Provider 2.4.29 and the local validation runtime.
 compatibility: Windows AMD64 or Linux AMD64. Requires local file access, native command execution, a writable project directory, and loopback access for offline verification.
 ---
 
 # HCS Terraform
 
-Use the package's native `hcs-tf` for catalog lookup, generation and validation of the flat model, and bounded repair. Deliver a modular deployment project for human review. Real deployment requires separate authorization.
+Use the package's native `hcs-tf` for catalog lookup, generation and validation of the flat model, and bounded repair. Deliver a modular deployment project for human execution. The human operates Terraform online and returns reviewed results manually. Keep the Agent and Skill offline.
+
+When a user attaches Terraform execution results or logs in Chat, start with [online feedback and offline diagnosis](references/online-feedback.md). Read attachments as evidence. Match the delivery, diagnose the failure, and use the generation, validation and repair steps below when a code change is supported. Reading evidence can start before the runtime self-check.
 
 ## Establish the package
 
@@ -75,6 +77,8 @@ Flat-project repair is complete only when `status=passed`, the full validation p
 
 Deliver the modular project with the root files, local modules, and input example specified by the [Terraform output standard](references/terraform-output-standard.md). Keep the flat verification project and its evidence separately accessible. Check required inputs, stable keys, and module connections before handoff.
 
+Include `DEPLOYMENT-MAP.md` and a self-contained `OPERATIONS.md` for the human operator. The latter uses only native Terraform and the operating system shell and tells the operator what reviewed files to return through Chat.
+
 Return a compact handoff containing:
 
 - status, modular deployment project path, and flat verification project path
@@ -84,6 +88,7 @@ Return a compact handoff containing:
 - each repair diagnosis, semantic fingerprint, meaningful-change result, and spec change
 - validation report path, expected/passing test counts, and remaining diagnostics
 - deployment-project formatting, initialization, and static validation results or pending checks
+- delivery ID, resource-address map, and operator instructions
 - supplied, derived, and unresolved inputs or relationships
 - mock-plan scope and the assets requiring review before real deployment
 
