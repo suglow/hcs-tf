@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="360"
+     viewBox="0 0 1040 360" role="img" aria-labelledby="title description">
+  <title id="title">应用子网部署架构</title>
+  <desc id="description">在 training-region 区域复用现有 VPC，创建名为 web 的子网。节点列出 VPC ID、子网网段和网关。</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7"
+            markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 Z" fill="#41576c"/>
+    </marker>
+    <style>
+      text { font-family: "Microsoft YaHei", "Noto Sans CJK SC", sans-serif; fill: #192d40 }
+      .title { font-size: 27px; font-weight: 700 }
+      .region { font-size: 18px; font-weight: 600 }
+      .object { font-size: 19px; font-weight: 700 }
+      .field { font-size: 15px; fill: #45596b }
+      .value { font-family: Consolas, "Liberation Mono", monospace; font-size: 16px }
+      .edge { font-size: 14px; fill: #384f64; text-anchor: middle }
+    </style>
+  </defs>
+  <rect width="1040" height="360" fill="#ffffff"/>
+  <text x="28" y="43" class="title">应用子网部署架构</text>
+
+  <g id="region">
+    <rect x="28" y="68" width="984" height="267" rx="13" fill="#f5f8fa" stroke="#bbc9d2"/>
+    <text x="50" y="103" class="region">区域 · training-region</text>
+
+    <g id="existing-vpc">
+      <rect x="50" y="130" width="406" height="176" rx="9" fill="#ffffff" stroke="#8194a4"/>
+      <text x="70" y="164" class="object">复用 VPC</text>
+      <text x="70" y="204" class="field">输入参数</text>
+      <text x="170" y="204" class="value">existing_vpc_id</text>
+      <text x="70" y="241" class="field">现有 VPC ID</text>
+      <text x="70" y="272" class="value">11111111-2222-4333-8444-555555555555</text>
+    </g>
+
+    <path d="M456 216 H579" fill="none" stroke="#41576c" stroke-width="2" marker-end="url(#arrow)"/>
+    <text x="518" y="200" class="edge">包含子网</text>
+    <text x="518" y="243" class="edge">vpc_id</text>
+
+    <g id="web-subnet">
+      <rect x="582" y="130" width="408" height="176" rx="9" fill="#ffffff" stroke="#3d8078"/>
+      <text x="602" y="164" class="object">新建应用子网 · web</text>
+      <text x="602" y="196" class="field">实例键 / 名称</text>
+      <text x="744" y="196" class="value">web</text>
+      <text x="602" y="226" class="field">CIDR</text>
+      <text x="744" y="226" class="value">10.60.1.0/24</text>
+      <text x="602" y="256" class="field">网关</text>
+      <text x="744" y="256" class="value">10.60.1.1</text>
+      <text x="602" y="286" class="field">子网 ID</text>
+      <text x="744" y="286" class="field">部署后生成</text>
+    </g>
+  </g>
+</svg>

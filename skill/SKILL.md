@@ -47,6 +47,8 @@ Write human-readable HCL for every deployment delivery, including a single `.tf`
 
 Every time you first generate or change a customer's Terraform deployment, **ask in Chat in the response presenting that revision** whether to draw its architecture diagram with the actual planned values for their review. This also applies to a changed `terraform.tfvars` or a repair after online feedback. A previous acceptance or decline applies only to that revision. If the customer already requested a diagram for this revision, draw it directly. Follow [deployment diagram review](references/deployment-diagram.md) for the offer, drawing, and customer sign-off.
 
+Use SVG or Mermaid according to the customer's preference and viewing environment. Show the whole topology first, label each object with its key planned values, and use the same instance keys for any additional detail views. Present a visible diagram or a directly openable offline SVG when Chat cannot render Mermaid.
+
 ## Repair within the agreed bound
 
 Before the first repair round, record the customer's confirmed values and relationships in a separate acceptance specification. Include explicit inputs such as the allowed ports and source CIDR, tenant variable bindings, and every intended reference, including relationships that the first candidate is known to omit. State the confirmed outcome in `--intent`. Run:

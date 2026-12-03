@@ -5,7 +5,7 @@
 - **整理需求**　读取架构图或文字时，当轮追问缺失参数和冲突连线。客户明确选择提供现有 ID、在线查询或引用本工程资源，并确认实际值与查询条件。
 - **交付部署参数**　将客户批准的输入写入部署根目录的 `terraform.tfvars`，用独立确认记录核对文件，并检查参数最终连接到哪个资源。[部署参数教程](docs/tutorial.md#正式交付一份确认过的参数文件)
 - **生成脚本**　根据内置 HCS Provider 2.4.29 的字段目录生成 `main.tf`。部署脚本面向 Terraform 0.12.31。
-- **看图审核**　每次生成或修改部署脚本后，Agent 都会询问是否绘图。图上标出本版实际使用的配置值、资源和连线，便于核对。 [架构图示例](skill/references/deployment-diagram.md#随包子网案例)
+- **看图审核**　每次生成或修改部署脚本后，Agent 都会询问是否绘图。可以用离线 SVG 或 Mermaid 查看完整拓扑，并按资源实例核对参数值。 [SVG 示例](skill/references/confirmed-subnet.svg) · [Mermaid 示例与参数说明](skill/references/deployment-diagram.md#随包子网案例)
 - **离线验证与修复**　用包内工具模拟检查资源配置和连线。按客户已确认的要求修正错连或多出的资源，并保留验证报告。
 - **人工反馈后的离线诊断**　交付资源定位表与人工运行说明。操作员通过 Chat 返回审阅后的 Terraform 日志，Agent 在离线环境定位问题、修复并回归。[执行反馈与诊断](skill/references/online-feedback.md)
 
