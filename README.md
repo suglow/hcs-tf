@@ -1,13 +1,18 @@
 # HCS Terraform Skill
 
-把华为云 Stack（HCS）的文字需求或架构图交给 AI，生成可复核的 Terraform 工程。支持 Windows AMD64 和 Linux AMD64。架构图片由支持看图的 AI 助手读取。
+把华为云 Stack（HCS）的部署需求告诉 AI 助手（Agent），它会和你确认参数，生成带注释的 Terraform 工程，并在离线环境检查。你可以先看图核对，再把工程交给有权限的同事在 HCS 上运行。
 
-- **整理需求**　读取架构图或文字时，当轮追问缺失参数和冲突连线。客户明确选择提供现有 ID、在线查询或引用本工程资源，并确认实际值与查询条件。
-- **交付部署参数**　将客户批准的输入写入部署根目录的 `terraform.tfvars`，用独立确认记录核对文件，并检查参数最终连接到哪个资源。[部署参数教程](docs/tutorial.md#正式交付一份确认过的参数文件)
-- **生成脚本**　根据内置 HCS Provider 2.4.29 的字段目录生成 `main.tf`。部署脚本面向 Terraform 0.12.31。
-- **看图审核**　每次生成或修改部署脚本后，Agent 都会询问是否绘图。可以用离线 SVG 或 Mermaid 查看完整拓扑，并按资源实例核对参数值。 [SVG 示例](skill/references/confirmed-subnet.svg) · [Mermaid 示例与参数说明](skill/references/deployment-diagram.md#随包子网案例)
-- **离线验证与修复**　用包内工具模拟检查资源配置和连线。按客户已确认的要求修正错连或多出的资源，并保留验证报告。
-- **人工反馈后的离线诊断**　交付资源定位表与人工运行说明。操作员通过 Chat 返回审阅后的 Terraform 日志，Agent 在离线环境定位问题、修复并回归。[执行反馈与诊断](skill/references/online-feedback.md)
+**第一次用，先看 [从一句需求到交付一个 web 子网](skill/references/first-deployment.md)。** 案例给出了可以直接发给 Agent 的话、真实样例文件和审核用的架构图，也演示了在线执行报错后怎样反馈和收到修订版。准备动手时，先[安装 Skill](#安装-skill)，再[发出第一条需求](#第一次使用)。
+
+## 用它能完成什么
+
+| 你要做的事 | 你会看到的结果 |
+| --- | --- |
+| 用文字描述需求，或交给支持看图的 Agent 一张架构图 | 一份新建与复用清单。区域、连线、网关或镜像来源有歧义时，Agent 当轮询问。已有对象可以由你提供 ID，或在 Provider 支持时按你确认的条件查询。 |
+| 核对参数并同意生成 | 带注释的模块化 Terraform 工程和正式的 `terraform.tfvars`。Agent 对照独立的批准记录核对文件，再沿代码检查值实际传给哪个对象。 |
+| 查看离线验证结果 | 静态检查和模拟测试报告，说明哪些资源与连接通过了检查。部署目标为 Terraform **0.12.31**、HCS Provider **2.4.29**。包内 Terraform **1.17.1** 用于离线验证模型，模块化部署工程的检查结果单独列出。 |
+| 审核初版或修改版 | 每次生成或改动脚本、部署参数后，Agent 都会问是否出图。可用 SVG 或 Mermaid 看整体关系，再逐个核对对象的取值。[查看子网示例图](skill/references/confirmed-subnet.svg) |
+| 交给同事部署，或带着错误回来 | 操作员按 `OPERATIONS.md` 人工审核计划和执行。出错时，把交付编号及脱敏日志发回对话，Agent 据此定位原因。涉及代码或参数修复时，会复验并给出新的交付编号。[人工反馈说明](skill/references/online-feedback.md) |
 
 ## 选择 Agent
 
@@ -23,7 +28,7 @@
 
 ## 安装 Skill
 
-用 Git 检出本仓库的 `main` 分支，在仓库根目录运行对应平台的命令。复制整个 `skill/`，并保留安装目录名 `hcs-terraform`。目录里已带两端预编译的 `hcs-tf`、验证用的 Terraform 1.17.1、HCS Provider 2.4.29 和示例。
+准备本仓库的 `main` 分支副本，可以用 Git 检出，也可以由同事把完整副本带入离线环境。在能看到 `skill/` 的仓库根目录运行下面对应平台的命令，将整个目录安装为 `hcs-terraform`。目录里已带两端预编译的 `hcs-tf`、验证用的 Terraform 1.17.1、HCS Provider 2.4.29 和示例。
 
 以下命令默认安装到共享目录。首次安装时直接运行。更新时先把旧的 `hcs-terraform` 目录移到 Agent 不扫描的位置，再运行安装命令。
 
@@ -71,11 +76,11 @@ export HCS_SKILLS_DIR="${HERMES_HOME:-$HOME/.hermes}/skills"
 
 ## 第一次使用
 
-按上表加载 `hcs-terraform`，然后输入下面的示例。
+安装并通过自检后，在一个可写的工作目录启动 Agent，按上表加载 `hcs-terraform`，把下面这句话发给它。
 
-> 使用 HCS Terraform Skill。只在已经存在的生产 VPC 中新建一个应用子网，VPC ID 由我提供。先列出要创建和复用的资源，以及待确认的参数。确认后生成 `main.tf`、执行离线验证，并给我脚本和报告的路径。
+> 使用 hcs-terraform。我要在已有的 VPC 中给 web 新建一个子网。请先问我缺少的信息，整理成参数表让我确认。确认后，请交付部署工程、terraform.tfvars 和离线验证结果。
 
-Skill 交付脚本、测试和报告，实际部署由部署人员在目标 HCS 环境中复核。[三分钟了解方案](docs/overview.md) · [案例教程](docs/tutorial.md)
+接下来，按你的真实环境回答区域、VPC 来源、网段和网关。刚接触 Terraform 可以跟着[完整对话案例](skill/references/first-deployment.md)做一遍。安装后断网也可以打开 Skill 目录下的 `references/first-deployment.md`。想在终端自己复现生成、验证和修复，再看[命令行练习](docs/tutorial.md)。
 
 ## 开发与维护
 

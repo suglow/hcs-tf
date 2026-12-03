@@ -1,0 +1,110 @@
+# 从一句需求到交付一个 web 子网
+
+你负责一个 web 应用。网络团队已经建好了 VPC（虚拟私有云），现在需要在里面划出一个子网。下面用同一个例子走完一轮交付，再演练网段冲突时怎样修订。区域、ID 和地址都是教学值。你可以直接跟着看样例文件，也可以在离线工作目录里和 Agent 练习到看图审核这一步。
+
+## 1. 发出第一条需求
+
+按仓库 README 安装后，打开一个可写的项目目录，启动 Agent，加载 `hcs-terraform`。安装命令最后的自检应显示 `"status":"passed"`。如果自检失败，把输出留给 Agent 排查。第一次练习可以这样开场。
+
+> 请使用 hcs-terraform 帮我做一个部署工程。在已有 VPC 里给 web 新建一个子网。缺什么信息就问我，先让我确认要用的值。
+
+如果手里已有架构图，在支持看图的 Agent 里附图，并写“请按图生成。外框是已有 VPC，里面的 web 是要建的子网”。图里已经标明的值会进入待确认清单，标识不清的对象或连线由你说明。
+
+## 2. 回答缺失信息，确认具体取值
+
+**Agent 会问**　“VPC 由哪个区域提供？你准备直接给 VPC ID，还是希望部署时查询？如果选择查询，我会先核对 Provider 支持哪些筛选条件。web 子网要用哪个网段和网关？”
+
+**你可以回答**　“这是教学环境。区域是 `training-region`，VPC ID 由网络团队提供，用 `11111111-2222-4333-8444-555555555555`。子网就叫 `web`，网段用 `10.60.1.0/24`。网关我还要问一下。”
+
+此时 Agent 可以整理已知信息，网关保留为待确认。你拿到答复后补一句“网络团队确认，网关用 `10.60.1.1`”。生成前，你应当看到类似下面的完整清单。
+
+| 参数 | 你要核准的值 | 在工程中用在哪里 |
+| --- | --- | --- |
+| 区域 `region` | `training-region` | HCS Provider 使用这个区域 |
+| 既有 VPC `existing_vpc_id` | `11111111-2222-4333-8444-555555555555`，由你提供 | 新子网的 `vpc_id`，VPC 继续由原团队管理 |
+| 子网 `application_subnets["web"]` | 名称 `web`，网段 `10.60.1.0/24`，网关 `10.60.1.1` | 只创建这一个子网，接入上面指定的 VPC |
+
+> 我确认表中所有值、VPC 的来源和 web 子网的归属。请按这版生成并验证，把部署工程和离线报告的路径发给我。
+
+这句确认是 Agent 保存批准记录的依据。若你有一项还不确定，指出具体那一行即可。
+
+## 3. 打开交付文件，核对脚本与参数
+
+为方便对话，把第一版交付编号记作 `web-r1`。收到回复后，先找到**模块化部署目录**和里面的 `terraform.tfvars`。下面是随包样例中这份文件的全部赋值。
+
+```hcl
+region          = "training-region"
+existing_vpc_id = "11111111-2222-4333-8444-555555555555"
+
+application_subnets = {
+  web = {
+    cidr       = "10.60.1.0/24"
+    gateway_ip = "10.60.1.1"
+  }
+}
+```
+
+你可以追踪其中一个值。根模块将 `existing_vpc_id` 传给 `CreateSubnets`，子模块把它赋给新子网的 `vpc_id`。即使没写过 Terraform，也可以通过注释和这一行代码核对“web 究竟连到哪个 VPC”。[正式参数文件](../examples/confirmed-subnet/deployment/terraform.tfvars) · [根模块](../examples/confirmed-subnet/deployment/main.tf) · [创建子网的代码](../examples/confirmed-subnet/deployment/Modules/CreateSubnets/main.tf)
+
+随包样例提供了可打开的部署代码、参数和批准记录。为你自己的项目生成工程时，Agent 还会给出与当次交付对应的报告、定位表和运行说明。可以按下表逐项查看。
+
+| 收到的文件或结果 | 怎么用 |
+| --- | --- |
+| 部署目录中的 `.tf`、`Modules/` 和 `terraform.tfvars` | 给操作员的脚本和正式参数。先看版本、区域和参数，再看模块如何创建对象。 |
+| 离线保留的批准记录和参数检查结果 | 批准记录来自你的确认。Agent 用它检查正式文件，再沿代码核对最终使用这些值的资源。[本例的批准记录](../examples/confirmed-subnet/confirmed-inputs.json) |
+| 离线验证工程和报告 | 报告列出静态检查及模拟测试通过数。模块化部署工程的参数、绑定和目标版本检查单独报告，尚待执行的检查也会列出。 |
+| `DEPLOYMENT-MAP.md` 和 `OPERATIONS.md` | 前者把业务名、Terraform 地址和代码位置对上，后者告诉操作员如何人工执行，以及出错后带回哪些记录。 |
+
+**想亲手验证一次？** 在安装好的 `hcs-terraform` 目录打开终端，按系统选一条。它直接读取教学工程，做这一步无需连接 HCS。
+
+**Windows PowerShell**
+
+```powershell
+.\bin\windows_amd64\hcs-tf.exe inputs check --project .\examples\confirmed-subnet\deployment --confirmed .\examples\confirmed-subnet\confirmed-inputs.json --json
+```
+
+**Linux Shell**
+
+```sh
+./bin/linux_amd64/hcs-tf inputs check --project ./examples/confirmed-subnet/deployment --confirmed ./examples/confirmed-subnet/confirmed-inputs.json --json
+```
+
+本例的预期结果是 `status=passed`、`stage=inputs`、`checked=3`。三个根输入分别是区域、VPC ID 和包含 web 配置的子网集合。这个结果说明文件与批准值一致。模拟测试使用包内 Terraform 1.17.1 和 HCS Provider 2.4.29 检查模型。部署工程默认面向 Terraform 0.12.31，实际租户中的权限和网段占用情况由操作员在线核对。
+
+读报告时，先找它验证了哪份工程。扁平模型的结果应显示 `stage=test`、`status=passed`，且通过数等于预期数。再看模块化部署工程是否完成了目标版本的静态检查。如果交付说明写着“缺少 Terraform 0.12.31，目标版本静态检查待执行”，把这项交给具备对应环境的操作员，在审核计划前完成。
+
+## 4. 看图审核这版工程
+
+Agent 在交付 `web-r1` 的同一条回复中会问“需要我按这版脚本和实际参数画架构图，供你核对吗？”你可以回复“用 SVG，请把 VPC ID、web 的网段和网关标出来”，也可以选 Mermaid。已在本次需求中明确要图时，Agent 会直接画。
+
+![教学环境中既有 VPC 和 web 子网的关系，以及每个对象的实际参数](confirmed-subnet.svg)
+
+从 VPC 顺着线找到 `web`。看 VPC 是否标为复用、ID 是否与网络团队提供的一致，再核对 web 的网段和网关。新子网的 ID 要到部署后才会产生。你可以回复“我确认 web-r1 的图符合预期”，也可以指出节点和期望值。想离线放大查看，可以[打开完整 SVG](confirmed-subnet.svg)，也可以[查看同一工程的 Mermaid 图](deployment-diagram.md#随包子网案例)。
+
+如果暂时不需要图，回复“这版不用画”即可。之后哪怕只改了 `terraform.tfvars`，Agent 也会就新版再问一次。
+
+## 5. 把工程交给在线操作员
+
+如果只是练习，到这里就完成了一次离线交付。真实项目中，你把批准的部署工程、交付编号、资源定位表和运行说明人工带到在线环境。操作员使用原生 Terraform、对应版本的 HCS Provider 和系统 Shell。
+
+1. 按 `OPERATIONS.md` 核对交付编号、目标租户、工作区和版本，再初始化并做静态检查。
+2. 生成本次计划，检查准备创建、修改或删除的对象。本例首次部署的预期是**新增一个 web 子网，复用既有 VPC**。若计划出现要创建另一个 VPC 或删除资源，停在计划审核这一步，把差异带回来。
+3. 使用 `plan -detailed-exitcode` 时，退出码 0 表示无变更，2 表示有待审核的变更，1 表示失败。人工批准后执行本次保存的计划并记录结果。成功时，可在输出 `subnet_infos` 中按键 `web` 查新子网 ID。[样例输出定义](../examples/confirmed-subnet/deployment/outputs.tf) · [Windows 和 Linux 的人工执行步骤](online-feedback.md)
+
+## 6. 如果执行失败，把能定位问题的信息带回来
+
+假设操作员在 `apply` 阶段收到网段重叠的提示。下面是**模拟反馈**。用你实际看到的错误、交付编号和文件替换示例内容。
+
+> 交付编号 web-r1，Linux，Terraform 0.12.31，HCS Provider 2.4.29。使用约定的工作区，未改交付文件。plan 退出 2，审核后执行，apply 退出 1，提示 web 子网的网段与现有子网重叠。附件是脱敏后的 execution.txt、version.log、plan.log 和 apply.log。请帮我定位是哪组参数，并告诉我需要网络团队确认什么。
+
+保留原始错误码、时间、资源地址及行号，便于匹配版本和对象。上传前清除凭证、令牌和敏感业务值。状态文件、保存的计划文件和含真实值的 `tfvars` 留在在线环境。
+
+Agent 会按资源地址 `module.CreateSubnets.hcs_vpc_subnet.application["web"]` 找回这版代码和已批准的网段。对于这个报错，操作员应先核对实际资源和状态，网络团队确认冲突范围及可分配的网段。离线 Agent 无法替他们判断哪个地址段空闲。
+
+## 7. 确认改动，接收修订版
+
+> 操作员已核对，本次没有创建 web 子网。网络团队确认可使用 `10.60.2.0/24`，网关为 `10.60.2.1`。我批准只改 web 的网段和网关，区域和 VPC 沿用 web-r1。请重新验证并交付。
+
+收到新编号（例如 `web-r2`）后，打开新版 `terraform.tfvars`，检查 `application_subnets` 中 `web` 的 `cidr` 和 `gateway_ip` 是否同时更新。Agent 会按新的批准记录检查参数、核对子网归属、重跑离线回归，并再次询问是否画图。此时可回复“画新版 SVG，把 web-r1 到 web-r2 的两个变化标出来”。确认新版图后，操作员针对 **web-r2 重新生成计划**并审核，按现场执行结果反馈。
+
+如果这次在线执行成功，操作员可以回复“web-r2 的计划新增一个 web 子网，已审核并执行，apply 退出 0。已从输出中取得新子网 ID，并核对归属 VPC 和实际网段”。把这条现场反馈与 `web-r2` 一起留存，便于下一位同事查明最终部署的是哪一版。

@@ -8,6 +8,8 @@ compatibility: Windows AMD64 or Linux AMD64. Requires local file access, native 
 
 Use the package's native `hcs-tf` for catalog lookup, generation and validation of the flat model, and bounded repair. Deliver a modular deployment project for human execution. The human operates Terraform online and returns reviewed results manually. Keep the Agent and Skill offline.
 
+For a first-time user who wants to follow an example in Chat, share the [Chinese walkthrough from request to deployment and repair](references/first-deployment.md).
+
 When a user attaches Terraform execution results or logs in Chat, start with [online feedback and offline diagnosis](references/online-feedback.md). Read attachments as evidence. Match the delivery, diagnose the failure, and use the generation, validation and repair steps below when a code change is supported. Reading evidence can start before the runtime self-check.
 
 ## Establish the package

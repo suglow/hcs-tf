@@ -1,6 +1,6 @@
 # HCS Terraform Skill 技术文档
 
-想快速了解这套方案能做什么，以及怎样把需求说清楚，可以先看 [三分钟看懂 HCS Terraform Skill](overview.md)。
+第一次使用，跟着[从一句需求到交付一个 web 子网](../skill/references/first-deployment.md)走一遍。想了解 Agent 如何把需求转成脚本，可以看[三分钟看懂 HCS Terraform Skill](overview.md)。
 
 文档描述当前实现。目标环境为 Windows AMD64 和 Linux AMD64，固定 Provider 为华为 HCS 2.4.29。生成的部署 HCL 面向 Terraform 0.12.31，Skill 的离线 mock 验证使用包内 Terraform 1.17.1。
 
@@ -16,7 +16,7 @@
 
 ## 使用与维护
 
-- 第一次使用时，从 [案例教程](tutorial.md) 开始，练习生成、离线验证、复用既有 VPC 和修复错误关联。
+- 想亲自运行命令时，使用[命令行案例教程](tutorial.md)练习生成、离线验证、复用既有 VPC 和修复错误关联。
 - 安装命令见 [仓库 README](../README.md)，构建、参数和测试入口见 [开发与发布](development.md)。
 - Agent 在客户环境中的操作流程见 [SKILL.md](../skill/SKILL.md)。输入与输出契约见 [spec v1](../skill/references/spec-v1.md) 和 [修复协议](../skill/references/repair-protocol.md)。
 - `0.1.0-m4p` 的归档 SHA256、环境、用例和运行 ID 见 [历史 M4 验收报告](../reports/m4p-final-acceptance.md)。
