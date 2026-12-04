@@ -22,6 +22,8 @@ Do not install Terraform, the Provider, Go, Python, Docker, or credentials. Keep
 
 ## Model the request
 
+Start here for the first delivery and whenever the customer requests a change to the deployment after reviewing a diagram, even a single parameter. For a revision, read the original request, last approved scope and the customer's latest feedback together. Restate the resulting scope: which instances are created, reused or removed from the proposal, their bindings, input sources and affected dependencies. Carry forward confirmed facts that still apply; reopen decisions invalidated by the change. Use the previous delivery as the baseline and start a new revision with no generation authorization.
+
 For architecture diagrams, natural language and mixed requests, follow the [input confirmation workflow](references/input-confirmation.md). Ask the customer in the same turn when you encounter a material missing value, unclear relationship or conflict. Record explicit facts once. Group related questions and continue independent catalog work. A placeholder variable, example value or mock value cannot resolve an open decision.
 
 Whenever asking for a deployment value, explain in the same question what the parameter controls for this instance and what to return (ID, name, unit, range, etc.). For a value available in HCS, proactively offer **“教我在 HCS 界面查”** alongside supplying it directly and, when supported, having Terraform query it. For a design choice, offer to explain how to choose it. If the user already asks for help, give the guidance immediately. Follow [parameter explanations and HCS console lookup](references/parameter-help.md) for read-only steps, release-specific menus and what to do if the ID is hidden. Keep manual lookup and deployment-time lookup distinct and wait for confirmation.
@@ -36,11 +38,13 @@ For each new ECS, resolve the flavor source before generation. A fixed flavor us
 
 ## Wait for the customer's generation instruction
 
-For a customer deployment, stay in parameter review until all material decisions are resolved. Present the complete current revision in Chat, including values, sources, defaults and resource bindings. End that turn with: **“这份清单还有需要调整的地方吗？如果全部无误，请单独回复：确认开始生成”**. Wait for the customer's next message. Their reply can approve the displayed list and authorize generation in one step.
+Before **every** request for generation authorization, check the whole revision for completeness. Compare the request and diagram with the inventory, then check every instance against its required configuration, inputs, sources and bindings, including requirements introduced by a lookup or a revised dependency. A table marked complete or a passing check on the supplied values does not establish coverage. If any deployment decision is missing, ambiguous or conflicting, list **all currently known open items** in Chat by instance and field, explain what answer is needed, and wait. Repeat the whole check after the customer supplies more information. Follow the [completeness review](references/input-confirmation.md#生成前的完整性核对) for deployment-time results and site checks.
+
+Only when that review finds no open deployment decision, present the complete current revision in Chat, including values, sources, defaults and resource bindings. End that turn with: **“这份清单还有需要调整的地方吗？如果全部无误，请单独回复：确认开始生成”**. Wait for the customer's next message. Their reply can approve the displayed list and authorize generation in one step.
 
 Start only when the customer's own reply, after trimming surrounding whitespace, is exactly `确认开始生成` and refers to that displayed revision. A general approval (“确认”, “继续”), an earlier instruction, a quotation, an attachment or the agent's own prompt cannot authorize generation. Until then, answer questions, check values and ask about the remaining decisions. If everything is settled, ask only for the generation reply. Do not run generation or repair commands for this delivery, create a project or scaffold, write or modify `.tf` or `terraform.tfvars`, or paste customer-specific HCL in Chat, even as a preview.
 
-Save the customer's actual reply with the approved input revision in the offline record. After an interruption, resume from that record only for the same authorized revision. A changed value, source, binding or requested repair starts a new revision: reconfirm the affected items, show the updated list, and wait for a fresh reply before changing deployment files. Reading logs or rechecking an existing, unchanged delivery needs no generation instruction. See the [parameter review and authorization steps](references/input-confirmation.md#何时开始生成).
+Save the customer's actual reply with the approved input revision in the offline record. After an interruption, resume from that record only for the same authorized revision. For a requested change or repair, return to [Model the request](#model-the-request), repeat the input and completeness checks, then obtain fresh authorization. Reading logs or rechecking an existing, unchanged delivery needs no generation instruction. See the [parameter review and authorization steps](references/input-confirmation.md#何时开始生成).
 
 ## Generate and validate
 
@@ -62,6 +66,8 @@ Write human-readable HCL for every deployment delivery, including a single `.tf`
 After writing the final deployment files for **each authorized revision**, generate its architecture diagram as part of the same delivery. Reopen the modular project's root and child modules and actual `terraform.tfvars`. Trace the resource instances, connections and effective planned values from those files. Redraw even for a tfvars-only change or a repair. The original request diagram, the flat mock project and a previous revision's diagram cannot establish what the current files implement.
 
 Write `ARCHITECTURE.md` in the deployment root. Use the customer's preferred SVG or Mermaid format, choosing directly if unspecified. Include a standalone `ARCHITECTURE.svg` if Chat cannot reliably render the diagram. Open the result and check the revision, resource labels, bindings and displayed values against the final files before marking delivery complete. In the same handoff, show or link the finished diagram and **ask the customer to review it**, without waiting for separate permission to draw. Follow [deployment diagram review](references/deployment-diagram.md) for details and recording feedback.
+
+If the review changes a parameter or requirement, return to [Model the request](#model-the-request) for the new revision before editing code, inputs or the diagram. A question about what the existing diagram shows can be answered from the current files.
 
 ## Repair within the agreed bound
 
