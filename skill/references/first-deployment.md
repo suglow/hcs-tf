@@ -57,7 +57,7 @@ application_subnets = {
 | 收到的文件或结果 | 怎么用 |
 | --- | --- |
 | 部署目录中的 `.tf`、`Modules/` 和 `terraform.tfvars` | 给操作员的脚本和正式参数。先看版本、区域和参数，再看模块如何创建对象。 |
-| `ARCHITECTURE.md` | 本版部署架构图。可以在交付回复中直接看，也可以在工程目录打开这份文件。[打开样例审核页](../examples/confirmed-subnet/deployment/ARCHITECTURE.md) |
+| `ARCHITECTURE.svg` 和 `ARCHITECTURE.md` | 用浏览器直接打开 SVG 查看本版部署架构，也可以从审核页对照图与参数。[打开样例审核页](../examples/confirmed-subnet/deployment/ARCHITECTURE.md) |
 | 离线保留的批准记录和参数检查结果 | 批准记录来自你的确认。Agent 用它检查正式文件，再沿代码核对最终使用这些值的资源。[本例的批准记录](../examples/confirmed-subnet/confirmed-inputs.json) |
 | 离线验证工程和报告 | 报告列出静态检查及模拟测试通过数。模块化部署工程的参数、绑定和目标版本检查单独报告，尚待执行的检查也会列出。 |
 | `DEPLOYMENT-MAP.md` 和 `OPERATIONS.md` | 前者把业务名、Terraform 地址和代码位置对上，后者告诉操作员如何人工执行，以及出错后带回哪些记录。 |
@@ -88,7 +88,7 @@ application_subnets = {
 
 ![教学环境中既有 VPC 和 web 子网的关系，以及每个对象的实际参数](../examples/confirmed-subnet/deployment/ARCHITECTURE.svg)
 
-从 VPC 顺着线找到 `web`。看 VPC 是否标为复用、ID 是否与网络团队提供的一致，再核对 web 的网段和网关。新子网的 ID 要到部署后才会产生。你可以回复“我确认 web-r1 的图符合预期”，也可以指出节点和期望值。[打开完整 SVG](../examples/confirmed-subnet/deployment/ARCHITECTURE.svg) · [查看同一工程的 Mermaid 图](deployment-diagram.md#随包子网案例)
+从 VPC 顺着线找到 `web`。看 VPC 是否标为复用、ID 是否与网络团队提供的一致，再核对 web 的网段和网关。新子网的 ID 要到部署后才会产生。你可以回复“我确认 web-r1 的图符合预期”，也可以指出节点和期望值。[打开完整 SVG](../examples/confirmed-subnet/deployment/ARCHITECTURE.svg)
 
 如果稍后才有时间审核，随时可以打开随这版工程保存的图。审核状态会保留为“待客户审核”。
 

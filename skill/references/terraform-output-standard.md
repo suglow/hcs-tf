@@ -12,7 +12,8 @@ deployment/
 ├── variables.tf
 ├── outputs.tf
 ├── terraform.tfvars             # 正式交付，按客户批准的值生成
-├── ARCHITECTURE.md              # 本版部署架构图和审核入口
+├── ARCHITECTURE.svg             # 本版部署架构图，可离线打开
+├── ARCHITECTURE.md              # 审核页，嵌入并链接同目录的 SVG
 ├── DEPLOYMENT-MAP.md
 ├── OPERATIONS.md
 └── Modules/
@@ -33,7 +34,7 @@ deployment/
 | `Modules/<Name>/main.tf` | 按职责定义 HCS 资源及本模块内的依赖。模块名和调用名保持一致，沿用 `CreateVpcAndSubnets`、`CreateSecgroupAndRule`、`CreateECS` 等 `Create…` 命名。 |
 | `terraform.tfvars` | 正式交付件。按网络、计算等业务分组，用注释说明实例与用途。逐项写入客户批准的根变量赋值，保留集合键、类型和层级。如经确认无需显式赋值，仍交付含原因注释的文件。可另附教学用 `terraform.tfvars.example`。 |
 | `DEPLOYMENT-MAP.md` | 记录交付编号、确认规格版本、目标版本及验证 run ID。用表格把业务资源、Terraform 地址、代码位置、关键输入来源和依赖对应起来。 |
-| `ARCHITECTURE.md` | 按本版最终部署工程绘图，标明新建和复用对象、实际连接及各实例的关键参数。使用 SVG 时在同目录交付 `ARCHITECTURE.svg` 并以相对路径嵌入。 |
+| `ARCHITECTURE.svg` 和 `ARCHITECTURE.md` | 每版必交。SVG 标明最终部署工程中新建和复用的对象、实际连接及各实例的关键参数。审核页以相对路径嵌入并链接同目录的 SVG。 |
 | `OPERATIONS.md` | 写明工作目录、初始化方式、正式参数文件和批准版本、计划审核及反馈采集方法。提醒操作员核对额外的 `-var`、`-var-file` 和影响缺省值的 `TF_VAR_*`，变更输入后重新确认和检查。按平台带上 [人工采集命令](online-feedback.md)。 |
 
 保留 `Modules/` 大写和模块目录的准确大小写。以 `source = "./Modules/CreateVpcAndSubnets"` 为例，路径在 Windows 和 Linux 都应能定位到同一模块。

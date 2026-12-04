@@ -21,12 +21,11 @@
 
 节点放不下时，保留关键值，在总览后的对象详图或明细表中补全其余已配置、允许展示的参数及嵌套项；使用和节点相同的实例标识，列出 Terraform 地址或输入来源。交付前逐个从图上回查部署工程中的实例，核对端点、参数归属和未知值标记。以用户能读清文字的字号分图或换行，检查连线和文字是否遮挡。
 
-## 选择格式、展示与审核
+## 交付 SVG 并请客户审核
 
-在本版部署根目录写入 `ARCHITECTURE.md`，注明交付编号、参数批准版本及关键输入来源。若批准记录没有单独编号，引用实际的确认记录。按客户指定的 SVG 或 Mermaid 出图，未指定时直接选择适合当前查看环境的格式。如果目录是从旧版复制来的，同时刷新其中会交给用户的各份图、图例和链接，打开每个入口核对版本。
+每版都在部署根目录直接生成独立的 `ARCHITECTURE.svg`。使用 `viewBox`、可选取的文本和本地字体，将客户提供的名称和值按 XML 文本转义。图中包括总览、连线和按实例键排列的详图或参数区，打开这一个文件就能离线查看。用浏览器检查显示范围、长 ID 换行和箭头端点。
 
-- **SVG**：适合浏览器离线查看、缩放和分享。直接生成独立的 `ARCHITECTURE.svg`，使用 `viewBox`、可选取的文本和本地字体。把总览、连线和按实例键排列的详图或参数区嵌入同一份 SVG，打开这一个文件就能看全；Mermaid 的后备 SVG 也按此规则生成。在 `ARCHITECTURE.md` 内嵌并链接相对路径，在 Chat 中展示图或给出可直接打开的文件。生成后检查显示范围、长 ID 换行和箭头端点。
-- **Mermaid**：在 `ARCHITECTURE.md` 和支持渲染的 Chat 中使用 Mermaid 代码块。为节点分配独立标识，将客户名称和值转义后用作标签。若 Chat 不能渲染或无法确认是否能渲染，同时交付本地可打开的 SVG；可在终端回复中补充文本连线图。两种图都可直接由 Agent 写出，无需客户安装渲染器或上传数据。
+同目录的 `ARCHITECTURE.md` 是审核页，以相对路径嵌入并链接这份 SVG，注明交付编号、参数批准版本及关键输入来源。从上版复制工程时，将新审核页里的旧图代码块、图例和旧链接替换为本版内容，旧版图源留在原交付记录中。聊天能显示图片时直接展示 SVG，只能显示链接时给出 SVG 的直接入口。两种环境均直接出图，无需询问格式。
 
 在交付工程的同一条回复中展示成图或给出可直接打开的入口。修订版在图旁点明变化，例如“这版调整了 web 网关”。请客户核对图中的资源归属、连接和取值，并指出要调整的节点或连线。交付记录先写“待客户审核”，收到答复后与交付编号一起记录。线上执行沿用独立的人工审核流程。
 
@@ -34,18 +33,9 @@
 
 ### 随包子网案例
 
-以下两种画法对应同一个随包工程。根模块将 `existing_vpc_id` 传给子网的 `vpc_id`，`web` 是 `for_each` 的实例键。图中的 ID 为教学值。[部署代码](../examples/confirmed-subnet/deployment/main.tf) · [正式参数文件](../examples/confirmed-subnet/deployment/terraform.tfvars) · [样例审核页](../examples/confirmed-subnet/deployment/ARCHITECTURE.md)
+这张 SVG 对应随包的子网工程。根模块将 `existing_vpc_id` 传给子网的 `vpc_id`，`web` 是 `for_each` 的实例键。图中的 ID 为教学值。[部署代码](../examples/confirmed-subnet/deployment/main.tf) · [正式参数文件](../examples/confirmed-subnet/deployment/terraform.tfvars) · [样例审核页](../examples/confirmed-subnet/deployment/ARCHITECTURE.md)
 
 ![区域内已有 VPC 与新建 web 子网的配置及归属](../examples/confirmed-subnet/deployment/ARCHITECTURE.svg)
-
-```mermaid
-flowchart TB
-  subgraph region["区域 · training-region"]
-    vpc["复用 VPC · existing_vpc_id<br/>ID 11111111-2222-4333-8444-555555555555"]
-    web["新建应用子网 · web<br/>名称 web<br/>CIDR 10.60.1.0/24<br/>网关 10.60.1.1<br/>子网 ID 部署后生成"]
-    vpc -->|子网通过 vpc_id 归属此 VPC| web
-  end
-```
 
 | 图中对象 | 配置与取值来源 |
 | --- | --- |
